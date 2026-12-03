@@ -19,6 +19,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatBRL } from "@/lib/calculadoras";
+import { formatarDocumento } from "@/lib/documento";
 import { formatarEndereco } from "@/lib/endereco";
 import { formatarTelefone } from "@/lib/telefone";
 import { ClienteDialog } from "../cliente-dialog";
@@ -152,7 +153,7 @@ export default async function ClienteDetalhePage({
             {cliente.documento && (
               <div>
                 <p className="label-eyebrow mb-1">{cliente.tipo === "PJ" ? "CNPJ" : "CPF"}</p>
-                <p className="font-mono text-xs">{cliente.documento}</p>
+                <p className="font-mono text-xs">{formatarDocumento(cliente.documento)}</p>
               </div>
             )}
             {cliente.enderecos[0] && (

@@ -55,6 +55,9 @@ export default async function CalculadoraPage({
   const margemMinimaPct = config ? Number(config.margemMinimaPct) : 20;
   const empresaNome = config?.empresaNome ?? "PrintLab";
 
+  const venda =
+    user.perfil === "ADM" || user.perfil === "VEN" ? { vendedores, usuarioId: user.id } : null;
+
   return (
     <div className="min-h-screen">
       <AppHeader user={user} breadcrumbs={[{ label: "Calculadora" }]} />
@@ -78,6 +81,7 @@ export default async function CalculadoraPage({
               acabamentos={acabamentos}
               margemMinimaPct={margemMinimaPct}
               empresaNome={empresaNome}
+              venda={venda}
             />
           </TabsContent>
           <TabsContent value="cartela">
@@ -87,6 +91,7 @@ export default async function CalculadoraPage({
               acabamentos={acabamentos}
               margemMinimaPct={margemMinimaPct}
               empresaNome={empresaNome}
+              venda={venda}
             />
           </TabsContent>
           <TabsContent value="dtf" keepMounted>
@@ -94,9 +99,7 @@ export default async function CalculadoraPage({
               pricing={precosDtf(config)}
               empresaNome={empresaNome}
               podeEditarPrecos={user.perfil === "ADM"}
-              podeVender={user.perfil === "ADM" || user.perfil === "VEN"}
-              vendedores={vendedores}
-              usuarioId={user.id}
+              venda={venda}
             />
           </TabsContent>
         </Tabs>

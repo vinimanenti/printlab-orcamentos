@@ -23,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { formatarDocumento } from "@/lib/documento";
 import type { EnderecoDados } from "@/lib/endereco";
 import { formatarTelefone } from "@/lib/telefone";
 import { salvarCliente, type ClienteActionResult } from "@/lib/actions/clientes";
@@ -142,9 +143,8 @@ export function ClienteDialog({
                 <Input
                   id="documento"
                   name="documento"
-                  defaultValue={cliente?.documento ?? ""}
+                  defaultValue={formatarDocumento(cliente?.documento ?? "")}
                   placeholder={tipo === "PJ" ? "00.000.000/0000-00" : "000.000.000-00"}
-                  inputMode="numeric"
                 />
               </div>
               <div className="space-y-1.5">

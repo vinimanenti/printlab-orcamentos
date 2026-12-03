@@ -259,6 +259,11 @@ export function calcularPorCartela(i: InputCartela): ResultadoCartela {
 // Formatadores auxiliares
 // =============================================================================
 
+/** Valor cobrado: o cálculo em float, arredondado para centavos. */
+export function arredondarCentavos(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
 /** R$ 1.234,56 — usar no UI e no PDF */
 export function formatBRL(v: number): string {
   return new Intl.NumberFormat("pt-BR", {

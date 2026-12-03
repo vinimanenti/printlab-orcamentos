@@ -4,6 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/session";
+import { documentoValido, normalizarDocumento } from "@/lib/documento";
 import { normalizarTelefone } from "@/lib/telefone";
 import { filtroBuscaCliente } from "@/lib/cliente-busca";
 
@@ -15,7 +16,7 @@ import { filtroBuscaCliente } from "@/lib/cliente-busca";
  *  - PRO e FIN podem apenas visualizar.
  */
 
-export type ClienteResumo = { id: string; nome: string; telefone: string };
+export type ClienteResumo = { id: string; nome: string; telefone: string; documento: string | null };
 
 /** Outro cliente já usa o telefone. Para salvar mesmo assim, reenvie `telefone` como confirmação. */
 export type TelefoneDuplicado = { cliente: ClienteResumo; telefone: string };
@@ -24,7 +25,7 @@ export type ClienteActionResult =
   | { ok: true; id?: string }
   | { error: string; duplicado?: TelefoneDuplicado };
 
-const resumo = { id: true, nome: true, telefone: true } as const;
+const resumo = { id: true, nome: true, telefone: true, documento: true } as const;
 
 async function denyIfNotSalesperson(): Promise<ClienteActionResult | null> {
   const user = await verifySession();
@@ -79,17 +80,16 @@ async function avisoDuplicado(telefone: string, confirmado: string | undefined, 
   };
 }
 
+const documentoSchema = z
+  .string()
+  .transform(normalizarDocumento)
+  .refine((v) => v === "" || documentoValido(v), "CPF deve ter 11 dígitos e CNPJ, 14 caracteres.");
+
 const clienteSchema = z.object({
   id: z.string().optional(),
   tipo: z.enum(["PF", "PJ"]),
   nome: z.string().trim().min(1, "Nome obrigatório").max(120),
-  documento: z
-    .string()
-    .trim()
-    .transform((v) => v.replace(/\D/g, ""))
-    .refine((v) => v === "" || v.length === 11 || v.length === 14, "CPF deve ter 11 e CNPJ 14 dígitos")
-    .optional()
-    .or(z.literal("")),
+  documento: documentoSchema,
   email: z.union([z.email("E-mail inválido"), z.literal("")]).optional(),
   telefone: telefoneSchema,
   whatsapp: z.literal("").or(telefoneSchema),

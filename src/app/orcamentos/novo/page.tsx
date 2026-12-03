@@ -32,7 +32,7 @@ export default async function NovoOrcamentoPage({
     clientePreSelecionado
       ? prisma.cliente.findFirst({
           where: { id: clientePreSelecionado, ativo: true },
-          select: { id: true, nome: true, telefone: true },
+          select: { id: true, nome: true, telefone: true, documento: true },
         })
       : null,
     prisma.material.findMany({ where: { ativo: true }, orderBy: { nome: "asc" } }),

@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { linhasTotal } from "@/lib/primeira-compra";
 
 export type DtfItemInput = { larguraCm: number; alturaCm: number; quantidade: number };
 export type DtfPricing = { a4: number; a3: number; metro: number };
@@ -144,12 +145,6 @@ export function calcularDtf(itens: DtfItemInput[], pricing: DtfPricing): DtfResu
   return { comprimentoCm, total, precosItens: centavos.map((c) => c / 100) };
 }
 
-export const DESCONTO_PRIMEIRA_COMPRA_PCT = 10;
-
-export function descontoPrimeiraCompra(total: number): number {
-  return new Decimal(total).times(DESCONTO_PRIMEIRA_COMPRA_PCT).div(100).toDecimalPlaces(2).toNumber();
-}
-
 export function textoOrcamentoDtf(
   itens: (DtfItemInput & { descricao: string })[],
   total: number,
@@ -157,15 +152,9 @@ export function textoOrcamentoDtf(
   primeiraCompra = false,
 ): string {
   const n = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
-  const reais = (v: number) =>
-    `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const linhas = itens.map(({ larguraCm, alturaCm, quantidade, descricao }) => {
     const nome = descricao.trim() ? ` — ${descricao.trim()}` : "";
     return `• ${n(quantidade)} ${quantidade === 1 ? "adesivo" : "adesivos"} ${n(larguraCm)} × ${n(alturaCm)} cm${nome}`;
   });
-  const desconto = primeiraCompra ? descontoPrimeiraCompra(total) : 0;
-  const detalhe = primeiraCompra
-    ? [`Subtotal: ${reais(total)}`, `Desconto de primeira compra (${DESCONTO_PRIMEIRA_COMPRA_PCT}%): ${reais(desconto)}`]
-    : [];
-  return [`*Orçamento DTF — ${empresa}*`, "", ...linhas, "", ...detalhe, `*Total: ${reais(total - desconto)}*`].join("\n");
+  return [`*Orçamento DTF — ${empresa}*`, "", ...linhas, "", ...linhasTotal(total, primeiraCompra)].join("\n");
 }

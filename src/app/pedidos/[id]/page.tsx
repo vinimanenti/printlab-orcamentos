@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Box } from "lucide-react";
+import { Box, FileDown } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { verifySession, podeVer } from "@/lib/session";
@@ -133,11 +133,17 @@ export default async function PedidoDetalhePage({
             </p>
             <p className="text-muted-foreground text-xs">{info.desc}</p>
           </div>
-          {podeEditar && transicoes.length > 0 && (
-            <div className="flex gap-2 flex-wrap">
-              <StatusActions pedidoId={p.id} atual={p.status} />
-            </div>
-          )}
+          <div className="flex gap-2 flex-wrap">
+            <a
+              href={`/pedidos/${p.id}/pdf`}
+              target="_blank"
+              rel="noopener"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <FileDown className="size-4" /> PDF
+            </a>
+            {podeEditar && transicoes.length > 0 && <StatusActions pedidoId={p.id} atual={p.status} />}
+          </div>
         </div>
 
         {/* CARDS RESUMO */}

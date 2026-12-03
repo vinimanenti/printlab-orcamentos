@@ -5,10 +5,9 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/session";
-import { prepararLogo } from "@/lib/logo";
-import { salvarArquivo, removerArquivo } from "@/lib/storage";
+import { converterLogo } from "@/lib/logo";
 
-export type EmpresaActionResult = { ok: true; logoPath?: string | null } | { error: string };
+export type EmpresaActionResult = { ok: true } | { error: string };
 
 const schema = z.object({
   // Dados que aparecem no PDF e nos cabeçalhos do sistema
@@ -96,16 +95,11 @@ export async function salvarEmpresa(
 
 // ============= LOGO DA EMPRESA =============
 
-// SVG e WebP chegam aqui já convertidos para PNG.
-const LOGO_MIMES = new Set(["image/png", "image/jpeg", "image/jpg"]);
 const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 
 /**
- * Upload da logo da empresa. Substitui a logo desenhada (Print ●●●● Lab)
- * no PDF e em outros locais. Aceita SVG, PNG, JPG ou WebP até 2MB.
- *
- * Em dev: grava em ./public/uploads/empresa/
- * Em prod: sobe pro Cloudflare R2 (se configurado)
+ * Salva a logo da empresa, que substitui o desenho padrão (Print ●●●● Lab) no PDF.
+ * Aceita SVG, PNG, JPG ou WebP até 2MB. Fica no banco, para valer em qualquer ambiente.
  */
 export async function salvarLogoEmpresa(formData: FormData): Promise<EmpresaActionResult> {
   const user = await verifySession();
@@ -113,62 +107,39 @@ export async function salvarLogoEmpresa(formData: FormData): Promise<EmpresaActi
     return { error: "Apenas administradores podem alterar a logo." };
   }
 
-  const file = formData.get("logo") as File | null;
-  if (!file || file.size === 0) return { error: "Selecione um arquivo." };
+  const file = formData.get("logo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Selecione um arquivo." };
   if (file.size > LOGO_MAX_BYTES) return { error: "O logo pode ter até 2MB." };
 
+  let dataUrl: string;
   try {
-    const configAtual = await prisma.configuracaoSistema.findUnique({
-      where: { id: "singleton" },
-      select: { empresaLogoPath: true },
-    });
-    const salvo = await salvarArquivo("empresa", await prepararLogo(file), {
-      maxBytes: LOGO_MAX_BYTES,
-      mimesPermitidos: LOGO_MIMES,
-    });
+    dataUrl = await converterLogo(file);
+  } catch (e) {
+    console.error("Erro ao converter logo:", e);
+    return { error: "Não foi possível ler a imagem. Confira o arquivo e tente novamente." };
+  }
 
-    await prisma.configuracaoSistema.update({
+  try {
+    await prisma.empresaLogo.upsert({
       where: { id: "singleton" },
-      data: { empresaLogoPath: salvo.publicPath },
+      update: { dataUrl },
+      create: { dataUrl },
     });
-    // Só depois de salvar a nova, para um arquivo inválido não apagar a atual.
-    if (configAtual?.empresaLogoPath) {
-      await removerArquivo(configAtual.empresaLogoPath);
-    }
-
-    revalidatePath("/configuracoes/empresa");
-    return { ok: true, logoPath: salvo.publicPath };
   } catch (e) {
     console.error("Erro ao salvar logo:", e);
-    return {
-      error: e instanceof Error ? e.message : "Erro ao salvar arquivo.",
-    };
+    return { error: "Erro ao salvar o logo. Tente novamente." };
   }
+  revalidatePath("/configuracoes/empresa");
+  return { ok: true };
 }
 
-/**
- * Remove a logo personalizada. O PDF volta a usar o desenho padrão
- * "Print ●●●● Lab" automaticamente.
- */
+/** Remove a logo personalizada. O PDF volta a usar o desenho padrão. */
 export async function removerLogoEmpresa(): Promise<EmpresaActionResult> {
   const user = await verifySession();
   if (user.perfil !== "ADM") {
     return { error: "Apenas administradores podem alterar a logo." };
   }
-
-  const configAtual = await prisma.configuracaoSistema.findUnique({
-    where: { id: "singleton" },
-    select: { empresaLogoPath: true },
-  });
-  if (configAtual?.empresaLogoPath) {
-    await removerArquivo(configAtual.empresaLogoPath);
-  }
-
-  await prisma.configuracaoSistema.update({
-    where: { id: "singleton" },
-    data: { empresaLogoPath: null },
-  });
-
+  await prisma.empresaLogo.deleteMany();
   revalidatePath("/configuracoes/empresa");
-  return { ok: true, logoPath: null };
+  return { ok: true };
 }

@@ -7,13 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { formatBRL } from "@/lib/calculadoras";
 import {
   calcularDtf,
-  DESCONTO_PRIMEIRA_COMPRA_PCT,
-  descontoPrimeiraCompra,
   erroItemDtf,
   ESPACO_CM,
   LARGURA_UTIL_CM,
@@ -22,7 +19,9 @@ import {
   textoOrcamentoDtf,
   type DtfPricing,
 } from "@/lib/dtf";
-import { FecharVendaDialog } from "./fechar-venda-dialog";
+import { descontoPrimeiraCompra } from "@/lib/primeira-compra";
+import { VendaAcoes, type DadosVenda } from "./venda-acoes";
+import { PrimeiraCompraSwitch } from "./primeira-compra-switch";
 
 type Linha = { id: number; largura: string; altura: string; quantidade: string; descricao: string };
 
@@ -38,16 +37,12 @@ export function DtfForm({
   pricing,
   empresaNome,
   podeEditarPrecos,
-  podeVender,
-  vendedores,
-  usuarioId,
+  venda,
 }: {
   pricing: DtfPricing;
   empresaNome: string;
   podeEditarPrecos: boolean;
-  podeVender: boolean;
-  vendedores: { id: string; nome: string }[];
-  usuarioId: string;
+  venda: DadosVenda | null;
 }) {
   const [linhas, setLinhas] = useState<Linha[]>([linhaVazia(0)]);
   const [primeiraCompra, setPrimeiraCompra] = useState(false);
@@ -144,12 +139,7 @@ export function DtfForm({
             <CardTitle className="text-3xl tabular-nums">{total === null ? "—" : formatBRL(total)}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
-              <Label htmlFor="dtf-primeira-compra" className="cursor-pointer">
-                Primeira compra ({DESCONTO_PRIMEIRA_COMPRA_PCT}% de desconto)
-              </Label>
-              <Switch id="dtf-primeira-compra" checked={primeiraCompra} onCheckedChange={setPrimeiraCompra} />
-            </div>
+            <PrimeiraCompraSwitch id="dtf-primeira-compra" checked={primeiraCompra} onChange={setPrimeiraCompra} />
             {resultado ? (
               <>
                 <p className="text-sm text-muted-foreground">
@@ -165,13 +155,12 @@ export function DtfForm({
                     variant="outline"
                   />
                 </div>
-                {podeVender && (
-                  <FecharVendaDialog
-                    itens={itens}
+                {venda && (
+                  <VendaAcoes
+                    produto={{ tipo: "dtf", itens }}
                     subtotal={resultado.total}
                     primeiraCompra={primeiraCompra}
-                    vendedores={vendedores}
-                    usuarioId={usuarioId}
+                    {...venda}
                   />
                 )}
               </>

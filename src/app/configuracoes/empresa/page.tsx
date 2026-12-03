@@ -1,5 +1,6 @@
 import { verifySession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
+import { lerLogo } from "@/lib/logo";
 import { AppHeader } from "@/components/app-header";
 import { PageHeader } from "@/components/page-header";
 import { EmpresaForm } from "./empresa-form";
@@ -21,7 +22,7 @@ export default async function EmpresaPage() {
     empresaTelefone: config?.empresaTelefone ?? "",
     empresaEmail: config?.empresaEmail ?? null,
     empresaEndereco: config?.empresaEndereco ?? null,
-    empresaLogoPath: config?.empresaLogoPath ?? null,
+    empresaLogo: await lerLogo(),
     margemMinimaPct: config ? Number(config.margemMinimaPct) : 20,
     prefixoOrcamento: config?.prefixoOrcamento ?? "ORC",
     prefixoPedido: config?.prefixoPedido ?? "PED",

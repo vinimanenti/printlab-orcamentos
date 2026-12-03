@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import {
   calcularPorCartela,
+  arredondarCentavos,
   formatBRL,
   formatM2,
   formatPct,
@@ -14,6 +15,10 @@ import {
   type CalculoAcabamento,
 } from "@/lib/calculadoras";
 
+import { descontoPrimeiraCompra, linhasTotal } from "@/lib/primeira-compra";
+
+import { VendaAcoes, type DadosVenda } from "./venda-acoes";
+import { PrimeiraCompraSwitch } from "./primeira-compra-switch";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +39,7 @@ export type CartelaFormProps = {
   acabamentos: (CalculoAcabamento & { nome: string })[];
   margemMinimaPct: number;
   empresaNome: string;
+  venda: DadosVenda | null;
 };
 
 const NENHUM = "__nenhum__";
@@ -54,6 +60,7 @@ export function CartelaForm({
   acabamentos,
   margemMinimaPct,
   empresaNome,
+  venda,
 }: CartelaFormProps) {
   const [larguraCm, setLarguraCm] = useState("21");
   const [alturaCm, setAlturaCm] = useState("29.7");
@@ -65,6 +72,7 @@ export function CartelaForm({
   const [margemPct, setMargemPct] = useState("50");
   const [telefoneCliente, setTelefoneCliente] = useState("");
   const [nomeCliente, setNomeCliente] = useState("");
+  const [primeiraCompra, setPrimeiraCompra] = useState(false);
 
   const resultado = useMemo(() => {
     const lc = Number(larguraCm);
@@ -103,6 +111,9 @@ export function CartelaForm({
     acabamentos,
   ]);
 
+  const subtotal = resultado ? arredondarCentavos(resultado.precoTotal) : 0;
+  const desconto = primeiraCompra ? descontoPrimeiraCompra(subtotal) : 0;
+
   const materialEscolhido = materiais.find((m) => m.id === materialId);
   const impressaoEscolhida = impressoes.find((i) => i.id === impressaoId);
   const acabamentoEscolhido =
@@ -123,7 +134,7 @@ export function CartelaForm({
       "",
       `Valor por cartela: ${formatBRL(resultado.precoUnitario)}`,
       `Valor por adesivo: ${formatBRL(resultado.precoPorAdesivo)}`,
-      `*Total: ${formatBRL(resultado.precoTotal)}*`,
+      ...linhasTotal(subtotal, primeiraCompra),
       "",
       "Posso fechar?",
     ].filter(Boolean);
@@ -139,6 +150,8 @@ export function CartelaForm({
     adesivosPorCartela,
     nomeCliente,
     empresaNome,
+    subtotal,
+    primeiraCompra,
   ]);
 
   function copiarTexto() {
@@ -312,7 +325,7 @@ export function CartelaForm({
           <CardHeader className="pb-3">
             <CardDescription>Resultado</CardDescription>
             <CardTitle className="text-4xl font-bold tabular-nums">
-              {resultado ? formatBRL(resultado.precoTotal) : "—"}
+              {resultado ? formatBRL(subtotal - desconto) : "—"}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
               {resultado
@@ -322,6 +335,29 @@ export function CartelaForm({
           </CardHeader>
           {resultado ? (
             <CardContent className="space-y-4">
+              <PrimeiraCompraSwitch
+                id="cartela-primeira-compra"
+                checked={primeiraCompra}
+                onChange={setPrimeiraCompra}
+              />
+              {venda && (
+                <VendaAcoes
+                  produto={{
+                    tipo: "cartela",
+                    larguraCm: Number(larguraCm),
+                    alturaCm: Number(alturaCm),
+                    quantidade: Number(quantidadeCartelas),
+                    adesivosPorCartela: Number(adesivosPorCartela),
+                    materialId,
+                    impressaoId,
+                    acabamentoId: acabamentoId === NENHUM ? null : acabamentoId,
+                    margemPct: Number(margemPct) || 0,
+                  }}
+                  subtotal={subtotal}
+                  primeiraCompra={primeiraCompra}
+                  {...venda}
+                />
+              )}
               {resultado.margemAbaixoDaMinima && (
                 <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 p-3 text-sm">
                   <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
@@ -357,7 +393,7 @@ export function CartelaForm({
                 <Row label="Custo total" value={formatBRL(resultado.custoTotal)} strong />
                 <Row
                   label="Lucro estimado"
-                  value={formatBRL(resultado.precoTotal - resultado.custoTotal)}
+                  value={formatBRL(subtotal - desconto - resultado.custoTotal)}
                 />
               </div>
             </CardContent>

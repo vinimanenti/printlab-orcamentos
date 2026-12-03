@@ -2,7 +2,7 @@ import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 
 /**
  * Storage de arquivos com dois backends:
@@ -136,51 +136,6 @@ export async function salvarArquivo(
     mimeType: file.type || "application/octet-stream",
     tamanhoBytes: file.size,
   };
-}
-
-/** Remove um arquivo do storage (no-op se não existir). */
-export async function removerArquivo(publicPath: string): Promise<void> {
-  if (R2_ENABLED && (publicPath.startsWith("/api/files/") || publicPath.includes(".r2.dev"))) {
-    const key = publicPath.startsWith("/api/files/")
-      ? decodeURIComponent(publicPath.replace("/api/files/", ""))
-      : publicPath.split(".r2.dev/")[1] || publicPath.replace(/^.+?\/\//, "").split("/").slice(1).join("/");
-    await getR2()
-      .send(new DeleteObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key }))
-      .catch(() => {});
-    return;
-  }
-  // Disco local
-  const abs = path.join(process.cwd(), "public", publicPath);
-  await fs.unlink(abs).catch(() => {});
-}
-
-/**
- * Lê um arquivo como Buffer (para PDF logo embedded etc.).
- * Funciona tanto para arquivos R2 quanto disco local.
- */
-export async function lerArquivo(publicPath: string): Promise<{ buffer: Buffer; mimeType: string }> {
-  if (R2_ENABLED && (publicPath.startsWith("/api/files/") || publicPath.includes(".r2.dev"))) {
-    const key = publicPath.startsWith("/api/files/")
-      ? decodeURIComponent(publicPath.replace("/api/files/", ""))
-      : publicPath.split(".r2.dev/")[1] || publicPath.replace(/^.+?\/\//, "").split("/").slice(1).join("/");
-    const resp = await getR2().send(
-      new GetObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key }),
-    );
-    const bytes = await resp.Body!.transformToByteArray();
-    return {
-      buffer: Buffer.from(bytes),
-      mimeType: resp.ContentType || "application/octet-stream",
-    };
-  }
-  const abs = path.join(process.cwd(), "public", publicPath);
-  const buffer = await fs.readFile(abs);
-  const ext = path.extname(publicPath).toLowerCase().replace(".", "");
-  const mimeType =
-    ext === "png" ? "image/png" :
-    ext === "webp" ? "image/webp" :
-    ext === "jpg" || ext === "jpeg" ? "image/jpeg" :
-    "application/octet-stream";
-  return { buffer, mimeType };
 }
 
 // ============= Helpers específicos (preservam API anterior) =============

@@ -13,6 +13,7 @@ import {
 import { format, addDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatBRL } from "@/lib/calculadoras";
+import { formatarDocumento } from "@/lib/documento";
 
 /**
  * PDF editorial do orçamento PrintLab.
@@ -223,6 +224,8 @@ const styles = StyleSheet.create({
 export type OrcamentoPDFData = {
   numero: number;
   criadoEm: Date;
+  /** Presente quando o documento é um pedido, e não um orçamento. */
+  pedido?: { prazoEntrega: Date | null };
   validadeDias: number;
   prazoEntregaDias: number | null;
   observacoes: string | null;
@@ -232,10 +235,10 @@ export type OrcamentoPDFData = {
   total: number;
   cliente: {
     nome: string;
-    tipo: "PF" | "PJ";
     documento: string | null;
     telefone: string;
     email: string | null;
+    endereco?: string | null;
   };
   vendedor: { nome: string };
   itens: Array<{
@@ -298,10 +301,12 @@ function PrintLabMarkPdf() {
 
 export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
   const validadeAte = addDays(data.criadoEm, data.validadeDias);
+  const titulo = data.pedido ? "Pedido" : "Orçamento";
+  const temCondicoes = !data.pedido || data.pedido.prazoEntrega !== null || !!data.condicoesPagamento;
 
   return (
     <Document
-      title={`Orcamento-${data.numero}-${data.cliente.nome}`}
+      title={`${data.pedido ? "Pedido" : "Orcamento"}-${data.numero}-${data.cliente.nome}`}
       author={data.empresa.nome}
       creator={data.empresa.nome}
     >
@@ -342,7 +347,7 @@ export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
 
           {/* COLUNA DIREITA — número do orçamento compacto */}
           <View style={styles.numeroBloco}>
-            <Text style={styles.numeroEyebrow}>Orçamento Nº</Text>
+            <Text style={styles.numeroEyebrow}>{titulo} Nº</Text>
             <Text style={styles.numeroValor}>
               #{String(data.numero).padStart(4, "0")}
             </Text>
@@ -362,19 +367,28 @@ export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
             <Text style={styles.campoForte}>{data.cliente.nome}</Text>
             {data.cliente.documento && (
               <Text style={styles.campo}>
-                {data.cliente.tipo === "PJ" ? "CNPJ" : "CPF"}{" "}
-                {formatDoc(data.cliente.documento, data.cliente.tipo)}
+                {data.cliente.documento.length === 14 ? "CNPJ" : "CPF"}{" "}
+                {formatarDocumento(data.cliente.documento)}
               </Text>
             )}
             <Text style={styles.campo}>{data.cliente.telefone}</Text>
             {data.cliente.email && <Text style={styles.campo}>{data.cliente.email}</Text>}
+            {data.cliente.endereco && <Text style={styles.campo}>{data.cliente.endereco}</Text>}
           </View>
           <View style={styles.coluna}>
-            <Text style={styles.rotulo}>Condições</Text>
-            <Text style={styles.campo}>
-              <Text style={{ fontFamily: "Helvetica-Bold" }}>Validade:</Text>{" "}
-              {format(validadeAte, "dd/MM/yyyy", { locale: ptBR })} ({data.validadeDias} dias)
-            </Text>
+            {temCondicoes && <Text style={styles.rotulo}>Condições</Text>}
+            {!data.pedido && (
+              <Text style={styles.campo}>
+                <Text style={{ fontFamily: "Helvetica-Bold" }}>Validade:</Text>{" "}
+                {format(validadeAte, "dd/MM/yyyy", { locale: ptBR })} ({data.validadeDias} dias)
+              </Text>
+            )}
+            {data.pedido?.prazoEntrega && (
+              <Text style={styles.campo}>
+                <Text style={{ fontFamily: "Helvetica-Bold" }}>Prazo:</Text>{" "}
+                {format(data.pedido.prazoEntrega, "dd/MM/yyyy", { locale: ptBR })}
+              </Text>
+            )}
             {data.prazoEntregaDias != null && (
               <Text style={styles.campo}>
                 <Text style={{ fontFamily: "Helvetica-Bold" }}>Prazo de produção:</Text>{" "}
@@ -429,7 +443,7 @@ export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
             {data.desconto > 0 && (
               <View style={styles.totalRow}>
                 <Text>Desconto</Text>
-                <Text>− {formatBRL(data.desconto)}</Text>
+                <Text>- {formatBRL(data.desconto)}</Text>
               </View>
             )}
             <View style={styles.totalFinal}>
@@ -450,7 +464,7 @@ export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
         {/* RODAPÉ */}
         <View style={styles.rodape} fixed>
           <Text>
-            {data.empresa.nome}  ·  Orçamento {String(data.numero).padStart(4, "0")}
+            {data.empresa.nome}  ·  {titulo} {String(data.numero).padStart(4, "0")}
           </Text>
           <Text
             render={({ pageNumber, totalPages }) =>
@@ -461,17 +475,6 @@ export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
       </Page>
     </Document>
   );
-}
-
-function formatDoc(doc: string, tipo: "PF" | "PJ"): string {
-  const d = doc.replace(/\D/g, "");
-  if (tipo === "PJ" && d.length === 14) {
-    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
-  }
-  if (tipo === "PF" && d.length === 11) {
-    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
-  }
-  return d;
 }
 
 Font.registerHyphenationCallback((word) => [word]);

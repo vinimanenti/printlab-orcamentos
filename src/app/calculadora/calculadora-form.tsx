@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import {
   calcularPorM2,
+  arredondarCentavos,
   formatBRL,
   formatM2,
   formatPct,
@@ -14,6 +15,10 @@ import {
   type CalculoAcabamento,
 } from "@/lib/calculadoras";
 
+import { descontoPrimeiraCompra, linhasTotal } from "@/lib/primeira-compra";
+
+import { VendaAcoes, type DadosVenda } from "./venda-acoes";
+import { PrimeiraCompraSwitch } from "./primeira-compra-switch";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +39,7 @@ export type CalculadoraFormProps = {
   acabamentos: (CalculoAcabamento & { nome: string })[];
   margemMinimaPct: number;
   empresaNome: string;
+  venda: DadosVenda | null;
 };
 
 const NENHUM = "__nenhum__";
@@ -44,6 +50,7 @@ export function CalculadoraForm({
   acabamentos,
   margemMinimaPct,
   empresaNome,
+  venda,
 }: CalculadoraFormProps) {
   const [larguraCm, setLarguraCm] = useState("10");
   const [alturaCm, setAlturaCm] = useState("10");
@@ -54,6 +61,7 @@ export function CalculadoraForm({
   const [margemPct, setMargemPct] = useState("50");
   const [telefoneCliente, setTelefoneCliente] = useState("");
   const [nomeCliente, setNomeCliente] = useState("");
+  const [primeiraCompra, setPrimeiraCompra] = useState(false);
 
   const resultado = useMemo(() => {
     const lc = Number(larguraCm);
@@ -90,6 +98,9 @@ export function CalculadoraForm({
     acabamentos,
   ]);
 
+  const subtotal = resultado ? arredondarCentavos(resultado.precoTotal) : 0;
+  const desconto = primeiraCompra ? descontoPrimeiraCompra(subtotal) : 0;
+
   const materialEscolhido = materiais.find((m) => m.id === materialId);
   const impressaoEscolhida = impressoes.find((i) => i.id === impressaoId);
   const acabamentoEscolhido =
@@ -109,7 +120,7 @@ export function CalculadoraForm({
       acabamentoEscolhido ? `✨ ${acabamentoEscolhido.nome}` : null,
       "",
       `Valor unitário: ${formatBRL(resultado.precoUnitario)}`,
-      `*Total: ${formatBRL(resultado.precoTotal)}*`,
+      ...linhasTotal(subtotal, primeiraCompra),
       "",
       "Posso fechar?",
     ].filter(Boolean);
@@ -124,6 +135,8 @@ export function CalculadoraForm({
     quantidade,
     nomeCliente,
     empresaNome,
+    subtotal,
+    primeiraCompra,
   ]);
 
   function copiarTexto() {
@@ -287,7 +300,7 @@ export function CalculadoraForm({
           <CardHeader className="pb-3">
             <CardDescription>Resultado</CardDescription>
             <CardTitle className="text-4xl font-bold tabular-nums">
-              {resultado ? formatBRL(resultado.precoTotal) : "—"}
+              {resultado ? formatBRL(subtotal - desconto) : "—"}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
               {resultado
@@ -297,6 +310,28 @@ export function CalculadoraForm({
           </CardHeader>
           {resultado ? (
             <CardContent className="space-y-4">
+              <PrimeiraCompraSwitch
+                id="m2-primeira-compra"
+                checked={primeiraCompra}
+                onChange={setPrimeiraCompra}
+              />
+              {venda && (
+                <VendaAcoes
+                  produto={{
+                    tipo: "m2",
+                    larguraCm: Number(larguraCm),
+                    alturaCm: Number(alturaCm),
+                    quantidade: Number(quantidade),
+                    materialId,
+                    impressaoId,
+                    acabamentoId: acabamentoId === NENHUM ? null : acabamentoId,
+                    margemPct: Number(margemPct) || 0,
+                  }}
+                  subtotal={subtotal}
+                  primeiraCompra={primeiraCompra}
+                  {...venda}
+                />
+              )}
               {resultado.margemAbaixoDaMinima ? (
                 <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 p-3 text-sm">
                   <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
@@ -327,7 +362,7 @@ export function CalculadoraForm({
                 <Row label="Custo total" value={formatBRL(resultado.custoTotal)} strong />
                 <Row
                   label="Lucro estimado"
-                  value={formatBRL(resultado.precoTotal - resultado.custoTotal)}
+                  value={formatBRL(subtotal - desconto - resultado.custoTotal)}
                 />
               </div>
             </CardContent>

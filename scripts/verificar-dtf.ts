@@ -5,12 +5,13 @@
 import {
   calcularDtf,
   DEFAULT_DTF_PRICING,
-  descontoPrimeiraCompra,
   erroItemDtf,
   lerNumero,
   textoOrcamentoDtf,
 } from "../src/lib/dtf";
+import { descontoPrimeiraCompra } from "../src/lib/primeira-compra";
 import { dtfPricingSchema } from "../src/lib/dtf-config";
+import { documentoValido, formatarDocumento, normalizarDocumento } from "../src/lib/documento";
 import { formatarTelefone, normalizarTelefone, numeroWhatsApp } from "../src/lib/telefone";
 
 let failures = 0;
@@ -124,6 +125,14 @@ check("WhatsApp já com país", numeroWhatsApp("+55 11 98765-4321"), "5511987654
 check("Celular formatado", formatarTelefone("11987654321"), "(11) 98765-4321");
 check("Fixo formatado", formatarTelefone("1133334444"), "(11) 3333-4444");
 check("Fora do padrão fica como está", formatarTelefone("a combinar"), "a combinar");
+
+console.log("=== CPF e CNPJ ===");
+check("CPF formatado", formatarDocumento("12345678909"), "123.456.789-09");
+check("CNPJ formatado", formatarDocumento("11222333000181"), "11.222.333/0001-81");
+check("CNPJ com letras", formatarDocumento("12abc34501de35"), "12.ABC.345/01DE-35");
+check("CNPJ com letras é válido", documentoValido(normalizarDocumento("12.ABC.345/01DE-35")), true);
+check("CPF com letra é recusado", documentoValido("1234567890A"), false);
+check("Documento incompleto é recusado", documentoValido("123456"), false);
 
 console.log(`\n${failures === 0 ? "✓ Tudo OK" : "✗ " + failures + " falhas"}\n`);
 process.exit(failures === 0 ? 0 : 1);

@@ -16,6 +16,7 @@ import {
 import { ClienteDialog } from "./cliente-dialog";
 import { PageHeader } from "@/components/page-header";
 import { filtroBuscaCliente } from "@/lib/cliente-busca";
+import { formatarDocumento } from "@/lib/documento";
 import { formatarTelefone } from "@/lib/telefone";
 
 export const metadata = { title: "Clientes" };
@@ -133,7 +134,7 @@ export default async function ClientesPage({
                       {c.whatsapp ? formatarTelefone(c.whatsapp) : "—"}
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
-                      {formatDoc(c.documento, c.tipo)}
+                      {c.documento ? formatarDocumento(c.documento) : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       {podeEditar && (
@@ -162,16 +163,4 @@ export default async function ClientesPage({
       </main>
     </div>
   );
-}
-
-function formatDoc(doc: string | null, tipo: "PF" | "PJ"): string {
-  if (!doc) return "—";
-  const d = doc.replace(/\D/g, "");
-  if (tipo === "PJ" && d.length === 14) {
-    return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
-  }
-  if (tipo === "PF" && d.length === 11) {
-    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
-  }
-  return d;
 }

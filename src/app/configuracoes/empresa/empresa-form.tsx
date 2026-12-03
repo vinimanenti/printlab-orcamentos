@@ -18,7 +18,7 @@ export type EmpresaInitial = {
   empresaTelefone: string;
   empresaEmail: string | null;
   empresaEndereco: string | null;
-  empresaLogoPath: string | null;
+  empresaLogo: string | null;
   margemMinimaPct: number;
   prefixoOrcamento: string;
   prefixoPedido: string;
@@ -47,7 +47,7 @@ export function EmpresaForm({
   return (
     <div className="space-y-6">
       {/* LOGO — fora do form principal (upload tem seu próprio submit) */}
-      <LogoUpload current={initial.empresaLogoPath} podeEditar={podeEditar} />
+      <LogoUpload current={initial.empresaLogo} podeEditar={podeEditar} />
 
       <form action={action} className="space-y-6">
       {/* DADOS DA EMPRESA */}

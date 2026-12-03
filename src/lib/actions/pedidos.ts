@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { podeVer, verifySession } from "@/lib/session";
+import { etapasDeProducao } from "@/lib/etapas";
 import { proximoNumero } from "@/lib/numbering";
 
 /**
@@ -81,24 +82,7 @@ export async function converterOrcamentoEmPedido(
     return { error: "Este orçamento já foi convertido em pedido.", };
   }
 
-  // Determina etapas necessárias com base nos acabamentos/serviços usados.
-  const acabamentosUsados = new Set(
-    orcamento.itens
-      .map((it) => it.acabamento?.nome?.toLowerCase() ?? "")
-      .filter(Boolean),
-  );
-  type EtapaTipo = "IMPRESSAO" | "RECORTE" | "LAMINACAO" | "RESINA" | "ACABAMENTO" | "EMBALAGEM";
-  const etapas: EtapaTipo[] = ["IMPRESSAO"];
-  if ([...acabamentosUsados].some((a) => a.includes("recorte") || a.includes("corte") || a.includes("meio corte"))) {
-    etapas.push("RECORTE");
-  }
-  if ([...acabamentosUsados].some((a) => a.includes("laminação") || a.includes("laminacao"))) {
-    etapas.push("LAMINACAO");
-  }
-  if ([...acabamentosUsados].some((a) => a.includes("resina"))) {
-    etapas.push("RESINA");
-  }
-  etapas.push("ACABAMENTO", "EMBALAGEM");
+  const etapas = etapasDeProducao(orcamento.itens);
 
   try {
     const pedido = await prisma.$transaction(async (tx) => {

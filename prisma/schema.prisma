@@ -520,6 +520,7 @@ model ConfiguracaoSistema {
   empresaTelefone       String
   empresaEmail          String?
   empresaEndereco       String?
+  /// Sem uso desde que o logo passou para EmpresaLogo. Remover em uma publicação futura.
   empresaLogoPath       String?
   margemMinimaPct       Decimal  @default(20) @db.Decimal(5, 2)
   dtfPrecoA4            Decimal  @default(35) @db.Decimal(10, 2)
@@ -534,6 +535,12 @@ model ConfiguracaoSistema {
   validadeOrcamentoDias Int      @default(7)
   validadeAprovacaoDias Int      @default(7)
   atualizadoEm          DateTime @updatedAt
+}
+
+/// Logo da empresa, fora de ConfiguracaoSistema para não ser carregado em toda tela.
+model EmpresaLogo {
+  id      String @id @default("singleton")
+  dataUrl String
 }
 
 model SequenceCounter {
