@@ -102,12 +102,12 @@ export function LogoUpload({
                 id="logo-input"
                 name="logo"
                 type="file"
-                accept="image/png,image/jpeg,image/jpg,image/webp"
+                accept="image/svg+xml,.svg,image/png,image/jpeg,image/webp"
                 required
                 onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)}
               />
               <p className="text-xs text-muted-foreground">
-                PNG, JPG ou WebP. Até 2MB. Ideal: fundo transparente,
+                SVG, PNG, JPG ou WebP. Até 2MB. Ideal: fundo transparente,
                 proporção horizontal (~3:1), altura mínima 200px.
               </p>
               {fileName && (

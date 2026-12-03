@@ -20,16 +20,19 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ClienteResumo } from "@/lib/actions/clientes";
 import { fecharVendaDtf, type VendaDtfInput } from "@/lib/actions/vendas-dtf";
 import { formatBRL } from "@/lib/calculadoras";
-import { lerNumero } from "@/lib/dtf";
+import { DESCONTO_PRIMEIRA_COMPRA_PCT, descontoPrimeiraCompra, lerNumero } from "@/lib/dtf";
 
 export function FecharVendaDialog({
   itens,
-  total,
+  subtotal,
+  primeiraCompra,
   vendedores,
   usuarioId,
 }: {
   itens: VendaDtfInput["itens"];
-  total: number;
+  /** Valor antes dos descontos. */
+  subtotal: number;
+  primeiraCompra: boolean;
   vendedores: { id: string; nome: string }[];
   usuarioId: string;
 }) {
@@ -44,6 +47,7 @@ export function FecharVendaDialog({
   const [erro, setErro] = useState("");
   const [pending, startTransition] = useTransition();
 
+  const total = subtotal - (primeiraCompra ? descontoPrimeiraCompra(subtotal) : 0);
   const valorDesconto = desconto.trim() ? lerNumero(desconto) : 0;
   const descontoValido = valorDesconto >= 0 && valorDesconto <= total;
 
@@ -60,7 +64,8 @@ export function FecharVendaDialog({
           prazoDias: prazo.trim() ? Number(prazo) : null,
           desconto: valorDesconto,
           observacoes,
-          totalCotado: total,
+          primeiraCompra,
+          totalCotado: subtotal,
           itens,
         });
         if ("error" in r) return setErro(r.error);
@@ -123,7 +128,7 @@ export function FecharVendaDialog({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="venda-desconto">Desconto (R$)</Label>
+              <Label htmlFor="venda-desconto">{primeiraCompra ? "Desconto extra (R$)" : "Desconto (R$)"}</Label>
               <Input
                 id="venda-desconto"
                 inputMode="decimal"
@@ -141,7 +146,10 @@ export function FecharVendaDialog({
           </div>
 
           <div className="flex items-baseline justify-between border-t pt-3">
-            <span className="text-muted-foreground">Valor da venda</span>
+            <span className="text-muted-foreground">
+              Valor da venda
+              {primeiraCompra && ` (já com ${DESCONTO_PRIMEIRA_COMPRA_PCT}% de primeira compra)`}
+            </span>
             <span className="text-2xl font-semibold tabular-nums">
               {descontoValido ? formatBRL(total - valorDesconto) : "—"}
             </span>

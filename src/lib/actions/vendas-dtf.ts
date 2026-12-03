@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/session";
 import { proximoNumero } from "@/lib/numbering";
-import { calcularDtf, MAX_ITENS_DTF, precosDtf } from "@/lib/dtf";
+import { calcularDtf, descontoPrimeiraCompra, MAX_ITENS_DTF, precosDtf } from "@/lib/dtf";
 
 const vendaSchema = z.object({
   /** Gerada pela tela; repetir a mesma chave devolve o pedido já criado. */
@@ -15,9 +15,11 @@ const vendaSchema = z.object({
   /** Só o ADM pode registrar a venda em nome de outra pessoa. */
   vendedorId: z.string().optional(),
   prazoDias: z.number().int("O prazo deve ser em dias inteiros.").min(0).max(365, "O prazo máximo é 365 dias.").nullable(),
+  primeiraCompra: z.boolean(),
+  /** Desconto combinado com o cliente, além do de primeira compra. */
   desconto: z.number("Desconto inválido.").min(0, "O desconto não pode ser negativo."),
   observacoes: z.string().trim().max(2000, "As observações podem ter até 2.000 caracteres."),
-  /** Total que o vendedor viu na tela e passou ao cliente. */
+  /** Total que o vendedor viu na tela, antes dos descontos. */
   totalCotado: z.number(),
   itens: z
     .array(
@@ -66,11 +68,13 @@ export async function fecharVendaDtf(input: VendaDtfInput): Promise<VendaDtfResu
   if (Math.abs(calculo.total - venda.totalCotado) > 0.001) {
     return { error: "Os preços mudaram desde que você abriu a calculadora. Recarregue a página e confira o valor." };
   }
-  if (venda.desconto > calculo.total) return { error: "O desconto é maior que o total." };
+  const desconto = new Prisma.Decimal(venda.desconto)
+    .toDecimalPlaces(2)
+    .plus(venda.primeiraCompra ? descontoPrimeiraCompra(calculo.total) : 0);
+  if (desconto.greaterThan(calculo.total)) return { error: "O desconto é maior que o total." };
 
   const agora = new Date();
   const subtotal = new Prisma.Decimal(calculo.total);
-  const desconto = new Prisma.Decimal(venda.desconto).toDecimalPlaces(2);
   const total = subtotal.minus(desconto);
   const observacoes = venda.observacoes || null;
 

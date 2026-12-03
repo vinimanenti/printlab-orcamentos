@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   // empacotadas pelo bundler.
   serverExternalPackages: ["@react-pdf/renderer", "@prisma/client", "@prisma/adapter-pg"],
 
+  // O logo pode ter até 2 MB; o padrão do Next para envios é 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
+
   images: {
     // Permitir SVGs da pasta /public/brand (logo da marca).
     // SVGs locais que nós controlamos são seguros — não vêm de fora.

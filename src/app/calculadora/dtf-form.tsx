@@ -7,10 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { formatBRL } from "@/lib/calculadoras";
 import {
   calcularDtf,
+  DESCONTO_PRIMEIRA_COMPRA_PCT,
+  descontoPrimeiraCompra,
   erroItemDtf,
   ESPACO_CM,
   LARGURA_UTIL_CM,
@@ -47,6 +50,7 @@ export function DtfForm({
   usuarioId: string;
 }) {
   const [linhas, setLinhas] = useState<Linha[]>([linhaVazia(0)]);
+  const [primeiraCompra, setPrimeiraCompra] = useState(false);
 
   const itens = useMemo(
     () =>
@@ -59,7 +63,8 @@ export function DtfForm({
     [linhas],
   );
   const resultado = useMemo(() => calcularDtf(itens, pricing), [itens, pricing]);
-  const texto = resultado ? textoOrcamentoDtf(itens, resultado.total, empresaNome) : "";
+  const texto = resultado ? textoOrcamentoDtf(itens, resultado.total, empresaNome, primeiraCompra) : "";
+  const total = resultado && resultado.total - (primeiraCompra ? descontoPrimeiraCompra(resultado.total) : 0);
 
   function alterar(id: number, campo: Partial<Linha>) {
     setLinhas((prev) => prev.map((l) => (l.id === id ? { ...l, ...campo } : l)));
@@ -136,9 +141,15 @@ export function DtfForm({
         <Card>
           <CardHeader>
             <CardDescription>Total do orçamento</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{resultado ? formatBRL(resultado.total) : "—"}</CardTitle>
+            <CardTitle className="text-3xl tabular-nums">{total === null ? "—" : formatBRL(total)}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
+              <Label htmlFor="dtf-primeira-compra" className="cursor-pointer">
+                Primeira compra ({DESCONTO_PRIMEIRA_COMPRA_PCT}% de desconto)
+              </Label>
+              <Switch id="dtf-primeira-compra" checked={primeiraCompra} onCheckedChange={setPrimeiraCompra} />
+            </div>
             {resultado ? (
               <>
                 <p className="text-sm text-muted-foreground">
@@ -157,7 +168,8 @@ export function DtfForm({
                 {podeVender && (
                   <FecharVendaDialog
                     itens={itens}
-                    total={resultado.total}
+                    subtotal={resultado.total}
+                    primeiraCompra={primeiraCompra}
                     vendedores={vendedores}
                     usuarioId={usuarioId}
                   />

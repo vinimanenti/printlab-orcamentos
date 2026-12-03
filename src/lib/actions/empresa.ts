@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { verifySession } from "@/lib/session";
+import { prepararLogo } from "@/lib/logo";
 import { salvarArquivo, removerArquivo } from "@/lib/storage";
 
 export type EmpresaActionResult = { ok: true; logoPath?: string | null } | { error: string };
@@ -95,12 +96,13 @@ export async function salvarEmpresa(
 
 // ============= LOGO DA EMPRESA =============
 
-const LOGO_MIMES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
+// SVG e WebP chegam aqui já convertidos para PNG.
+const LOGO_MIMES = new Set(["image/png", "image/jpeg", "image/jpg"]);
 const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 
 /**
  * Upload da logo da empresa. Substitui a logo desenhada (Print ●●●● Lab)
- * no PDF e em outros locais. Aceita PNG, JPG ou WebP até 2MB.
+ * no PDF e em outros locais. Aceita SVG, PNG, JPG ou WebP até 2MB.
  *
  * Em dev: grava em ./public/uploads/empresa/
  * Em prod: sobe pro Cloudflare R2 (se configurado)
@@ -113,18 +115,14 @@ export async function salvarLogoEmpresa(formData: FormData): Promise<EmpresaActi
 
   const file = formData.get("logo") as File | null;
   if (!file || file.size === 0) return { error: "Selecione um arquivo." };
+  if (file.size > LOGO_MAX_BYTES) return { error: "O logo pode ter até 2MB." };
 
   try {
-    // Remove logo anterior se existir
     const configAtual = await prisma.configuracaoSistema.findUnique({
       where: { id: "singleton" },
       select: { empresaLogoPath: true },
     });
-    if (configAtual?.empresaLogoPath) {
-      await removerArquivo(configAtual.empresaLogoPath);
-    }
-
-    const salvo = await salvarArquivo("empresa", file, {
+    const salvo = await salvarArquivo("empresa", await prepararLogo(file), {
       maxBytes: LOGO_MAX_BYTES,
       mimesPermitidos: LOGO_MIMES,
     });
@@ -133,6 +131,10 @@ export async function salvarLogoEmpresa(formData: FormData): Promise<EmpresaActi
       where: { id: "singleton" },
       data: { empresaLogoPath: salvo.publicPath },
     });
+    // Só depois de salvar a nova, para um arquivo inválido não apagar a atual.
+    if (configAtual?.empresaLogoPath) {
+      await removerArquivo(configAtual.empresaLogoPath);
+    }
 
     revalidatePath("/configuracoes/empresa");
     return { ok: true, logoPath: salvo.publicPath };

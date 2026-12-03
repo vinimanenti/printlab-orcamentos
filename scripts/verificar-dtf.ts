@@ -5,6 +5,7 @@
 import {
   calcularDtf,
   DEFAULT_DTF_PRICING,
+  descontoPrimeiraCompra,
   erroItemDtf,
   lerNumero,
   textoOrcamentoDtf,
@@ -80,6 +81,23 @@ check(
     "PrintLab",
   ),
   "*Orçamento DTF — PrintLab*\n\n• 100 adesivos 5 × 5 cm — Logo\n• 1 adesivo 5,5 × 3 cm\n\n*Total: R$ 126,84*",
+);
+
+check("10% de R$ 126,84", descontoPrimeiraCompra(126.84), 12.68);
+check("10% de R$ 35,00", descontoPrimeiraCompra(35), 3.5);
+check("Meio centavo arredonda para cima", descontoPrimeiraCompra(91.25), 9.13);
+check(
+  "Texto com desconto de primeira compra",
+  textoOrcamentoDtf([{ ...item(5, 5, 100), descricao: "" }], 126.84, "PrintLab", true),
+  [
+    "*Orçamento DTF — PrintLab*",
+    "",
+    "• 100 adesivos 5 × 5 cm",
+    "",
+    "Subtotal: R$ 126,84",
+    "Desconto de primeira compra (10%): R$ 12,68",
+    "*Total: R$ 114,16*",
+  ].join("\n"),
 );
 
 console.log("\n=== DTF: preços configuráveis ===");
