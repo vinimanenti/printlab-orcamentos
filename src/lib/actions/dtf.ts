@@ -18,18 +18,18 @@ export async function salvarPrecosDtf(
   }
 
   const parsed = dtfPricingSchema.safeParse({
-    cliente: formData.get("cliente"),
-    revendedor: formData.get("revendedor"),
-    abaixo10Cm: formData.get("abaixo10Cm"),
+    a4: formData.get("a4"),
+    a3: formData.get("a3"),
+    metro: formData.get("metro"),
   });
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Preços inválidos." };
   }
 
   const data = {
-    dtfClienteMetro: new Prisma.Decimal(parsed.data.cliente),
-    dtfRevendedorMetro: new Prisma.Decimal(parsed.data.revendedor),
-    dtfAbaixo10CmMetro: new Prisma.Decimal(parsed.data.abaixo10Cm),
+    dtfPrecoA4: new Prisma.Decimal(parsed.data.a4),
+    dtfPrecoA3: new Prisma.Decimal(parsed.data.a3),
+    dtfPrecoMetro: new Prisma.Decimal(parsed.data.metro),
   };
   try {
     await prisma.configuracaoSistema.upsert({

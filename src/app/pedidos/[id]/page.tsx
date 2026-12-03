@@ -17,7 +17,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { RastreioForm } from "@/components/rastreio-form";
 import { formatBRL } from "@/lib/calculadoras";
+import { formatarEndereco } from "@/lib/endereco";
+import { formatarTelefone } from "@/lib/telefone";
 import { statusInfo, transicoesValidas, etapaInfo, etapaStatusInfo } from "../_status";
 import { StatusActions } from "./status-actions";
 import { EtapaActions } from "./etapa-actions";
@@ -39,7 +42,7 @@ export default async function PedidoDetalhePage({
   const p = await prisma.pedido.findUnique({
     where: { id },
     include: {
-      cliente: true,
+      cliente: { include: { enderecos: { where: { principal: true }, take: 1 } } },
       vendedor: { select: { nome: true } },
       orcamento: { select: { numero: true, id: true } },
       itens: {
@@ -145,10 +148,11 @@ export default async function PedidoDetalhePage({
               <CardTitle className="text-base">{p.cliente.nome}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm space-y-1 text-muted-foreground">
-              <div>📞 {p.cliente.telefone}</div>
+              <div>📞 {formatarTelefone(p.cliente.telefone)}</div>
               {p.cliente.whatsapp && p.cliente.whatsapp !== p.cliente.telefone && (
-                <div>💬 {p.cliente.whatsapp}</div>
+                <div>💬 {formatarTelefone(p.cliente.whatsapp)}</div>
               )}
+              {p.cliente.enderecos[0] && <div>{formatarEndereco(p.cliente.enderecos[0])}</div>}
             </CardContent>
           </Card>
 
@@ -180,6 +184,22 @@ export default async function PedidoDetalhePage({
           </Card>
         </div>
 
+        {/* RASTREIO */}
+        {(podeEditar || p.codigoRastreio) && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Rastreio</CardTitle>
+            </CardHeader>
+            <CardContent className="max-w-md">
+              {podeEditar ? (
+                <RastreioForm key={p.codigoRastreio} pedidoId={p.id} codigo={p.codigoRastreio} />
+              ) : (
+                p.codigoRastreio
+              )}
+            </CardContent>
+          </Card>
+        )}
+
         {/* AVISAR CLIENTE — texto vem do template correspondente ao status */}
         <AvisarCliente
           status={p.status}
@@ -188,6 +208,7 @@ export default async function PedidoDetalhePage({
           total={Number(p.total)}
           saldo={saldoAberto}
           empresaNome={config?.empresaNome ?? "PrintLab"}
+          codigoRastreio={p.codigoRastreio}
         />
 
         {/* ARTE */}

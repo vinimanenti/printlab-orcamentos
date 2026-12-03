@@ -19,6 +19,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatBRL } from "@/lib/calculadoras";
+import { formatarEndereco } from "@/lib/endereco";
+import { formatarTelefone } from "@/lib/telefone";
 import { ClienteDialog } from "../cliente-dialog";
 import { ProdutoDialog } from "./produto-dialog";
 import { ProdutoDelete } from "./produto-delete";
@@ -36,6 +38,7 @@ export default async function ClienteDetalhePage({
   const cliente = await prisma.cliente.findUnique({
     where: { id },
     include: {
+      enderecos: { where: { principal: true }, take: 1 },
       produtos: {
         orderBy: [{ ativo: "desc" }, { nome: "asc" }],
         include: {
@@ -117,6 +120,7 @@ export default async function ClienteDetalhePage({
                   whatsapp: cliente.whatsapp,
                   observacoes: cliente.observacoes,
                   ativo: cliente.ativo,
+                  endereco: cliente.enderecos[0] ?? null,
                 }}
               />
             )
@@ -131,12 +135,12 @@ export default async function ClienteDetalhePage({
           <CardContent className="grid sm:grid-cols-2 gap-4 text-sm">
             <div>
               <p className="label-eyebrow mb-1">Telefone</p>
-              <p className="tabular-nums">{cliente.telefone}</p>
+              <p className="tabular-nums">{formatarTelefone(cliente.telefone)}</p>
             </div>
             {cliente.whatsapp && cliente.whatsapp !== cliente.telefone && (
               <div>
                 <p className="label-eyebrow mb-1">WhatsApp</p>
-                <p className="tabular-nums">{cliente.whatsapp}</p>
+                <p className="tabular-nums">{formatarTelefone(cliente.whatsapp)}</p>
               </div>
             )}
             {cliente.email && (
@@ -149,6 +153,12 @@ export default async function ClienteDetalhePage({
               <div>
                 <p className="label-eyebrow mb-1">{cliente.tipo === "PJ" ? "CNPJ" : "CPF"}</p>
                 <p className="font-mono text-xs">{cliente.documento}</p>
+              </div>
+            )}
+            {cliente.enderecos[0] && (
+              <div className="sm:col-span-2">
+                <p className="label-eyebrow mb-1">Endereço de entrega</p>
+                <p>{formatarEndereco(cliente.enderecos[0])}</p>
               </div>
             )}
             {cliente.observacoes && (

@@ -23,6 +23,7 @@ import { StatusActions } from "./status-actions";
 import { WhatsAppButton } from "@/components/whatsapp-button";
 import { ConverterButton } from "./converter-button";
 import { renderTemplateOrFallback } from "@/lib/templates";
+import { formatarTelefone } from "@/lib/telefone";
 
 export const metadata = { title: "Orçamento" };
 
@@ -155,9 +156,9 @@ export default async function OrcamentoDetalhePage({
               <div>
                 <Badge variant="outline">{o.cliente.tipo === "PJ" ? "Empresa" : "PF"}</Badge>
               </div>
-              <div>📞 {o.cliente.telefone}</div>
+              <div>📞 {formatarTelefone(o.cliente.telefone)}</div>
               {o.cliente.whatsapp && o.cliente.whatsapp !== o.cliente.telefone && (
-                <div>💬 {o.cliente.whatsapp}</div>
+                <div>💬 {formatarTelefone(o.cliente.whatsapp)}</div>
               )}
               {o.cliente.email && <div>✉️ {o.cliente.email}</div>}
             </CardContent>

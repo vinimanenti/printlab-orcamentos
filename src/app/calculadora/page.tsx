@@ -1,6 +1,6 @@
 import { verifySession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_DTF_PRICING } from "@/lib/dtf";
+import { precosDtf } from "@/lib/dtf";
 import { AppHeader } from "@/components/app-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/page-header";
@@ -19,11 +19,19 @@ export default async function CalculadoraPage({
   const { tipo } = await searchParams;
   const abaInicial = tipo === "dtf" || tipo === "cartela" ? tipo : "m2";
 
-  const [materiaisRaw, impressoesRaw, acabamentosRaw, config] = await Promise.all([
+  const [materiaisRaw, impressoesRaw, acabamentosRaw, config, vendedores] = await Promise.all([
     prisma.material.findMany({ where: { ativo: true }, orderBy: { nome: "asc" } }),
     prisma.tipoImpressao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" } }),
     prisma.acabamento.findMany({ where: { ativo: true }, orderBy: { nome: "asc" } }),
     prisma.configuracaoSistema.findUnique({ where: { id: "singleton" } }),
+    // O ADM pode registrar a venda em nome de outro vendedor.
+    user.perfil === "ADM"
+      ? prisma.user.findMany({
+          where: { ativo: true, perfil: { in: ["ADM", "VEN"] } },
+          orderBy: { nome: "asc" },
+          select: { id: true, nome: true },
+        })
+      : [],
   ]);
 
   const materiais = materiaisRaw.map((m) => ({
@@ -46,11 +54,6 @@ export default async function CalculadoraPage({
 
   const margemMinimaPct = config ? Number(config.margemMinimaPct) : 20;
   const empresaNome = config?.empresaNome ?? "PrintLab";
-  const dtfPricing = config ? {
-    cliente: Number(config.dtfClienteMetro),
-    revendedor: Number(config.dtfRevendedorMetro),
-    abaixo10Cm: Number(config.dtfAbaixo10CmMetro),
-  } : DEFAULT_DTF_PRICING;
 
   return (
     <div className="min-h-screen">
@@ -60,7 +63,7 @@ export default async function CalculadoraPage({
         <PageHeader
           eyebrow="Cotação rápida"
           title="Calculadora de adesivos"
-          description="Por medida, por cartela ou DTF por metro linear. Resultado ao vivo com texto pronto para WhatsApp."
+          description="Por medida, por cartela ou DTF. Resultado ao vivo com texto pronto para WhatsApp."
         />
         <Tabs key={abaInicial} defaultValue={abaInicial} className="space-y-4">
           <TabsList className="h-auto flex-wrap">
@@ -87,7 +90,14 @@ export default async function CalculadoraPage({
             />
           </TabsContent>
           <TabsContent value="dtf" keepMounted>
-            <DtfForm pricing={dtfPricing} podeEditarPrecos={user.perfil === "ADM"} />
+            <DtfForm
+              pricing={precosDtf(config)}
+              empresaNome={empresaNome}
+              podeEditarPrecos={user.perfil === "ADM"}
+              podeVender={user.perfil === "ADM" || user.perfil === "VEN"}
+              vendedores={vendedores}
+              usuarioId={user.id}
+            />
           </TabsContent>
         </Tabs>
       </main>

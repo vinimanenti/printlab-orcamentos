@@ -55,7 +55,7 @@ export default async function ConfiguracoesPage() {
             icon={<Ruler className="size-5" />}
             title="Preços DTF"
             count={3}
-            desc="Valor por metro para cliente final, revendedor e orçamentos abaixo de 10 cm."
+            desc="Folha A4, folha A3 e metro linear."
           />
           <ConfigCard
             href="/configuracoes/materiais"

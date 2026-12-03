@@ -15,7 +15,7 @@ const TEMPLATE_POR_STATUS: Partial<Record<PedidoStatus, { chave: string; titulo:
   ARTE_EM_APROVACAO: { chave: "arte_aprovacao", titulo: "Pedir aprovação da arte" },
   EM_PRODUCAO: { chave: "pedido_em_producao", titulo: "Avisar que entrou em produção" },
   PRONTO: { chave: "pedido_pronto", titulo: "Avisar que está pronto" },
-  ENTREGUE: { chave: "pedido_enviado", titulo: "Confirmar entrega" },
+  ENTREGUE: { chave: "agradecimento", titulo: "Agradecer pela compra" },
 };
 
 export type AvisarClienteProps = {
@@ -29,6 +29,7 @@ export type AvisarClienteProps = {
   total: number;
   saldo: number;
   empresaNome: string;
+  codigoRastreio: string | null;
 };
 
 /**
@@ -43,8 +44,13 @@ export async function AvisarCliente({
   total,
   saldo,
   empresaNome,
+  codigoRastreio,
 }: AvisarClienteProps) {
-  const config = TEMPLATE_POR_STATUS[status];
+  // Pronto e com rastreio quer dizer que foi despachado, não que espera retirada.
+  const config =
+    status === "PRONTO" && codigoRastreio
+      ? { chave: "pedido_enviado", titulo: "Avisar que foi enviado" }
+      : TEMPLATE_POR_STATUS[status];
   if (!config) return null;
 
   const texto = await renderTemplate(config.chave, {
@@ -53,8 +59,8 @@ export async function AvisarCliente({
     total: formatBRL(total),
     saldo: formatBRL(saldo),
     empresa: empresaNome,
-    // {{link}} e {{rastreio}} ficam como placeholder literal pra vendedor
-    // editar manualmente quando aplicável (link de aprovação ou código)
+    rastreio: codigoRastreio,
+    // {{link}} fica como placeholder literal pro vendedor colar o link de aprovação
   });
 
   if (!texto) return null;

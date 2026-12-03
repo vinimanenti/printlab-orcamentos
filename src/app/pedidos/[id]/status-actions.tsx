@@ -5,21 +5,31 @@ import { toast } from "sonner";
 import type { PedidoStatus } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { mudarStatusPedido } from "@/lib/actions/pedidos";
-import { transicoesValidas, statusInfo } from "../_status";
+import { ordemStatusPedido, transicoesValidas, statusInfo } from "../_status";
 
 export function StatusActions({
   pedidoId,
   atual,
+  soAvancar = false,
 }: {
   pedidoId: string;
   atual: PedidoStatus;
+  /** Esconde voltar e cancelar. */
+  soAvancar?: boolean;
 }) {
-  const transicoes = transicoesValidas[atual];
+  const transicoes = transicoesValidas[atual].filter(
+    (s) =>
+      !soAvancar ||
+      (s !== "CANCELADO" && ordemStatusPedido.indexOf(s) > ordemStatusPedido.indexOf(atual)),
+  );
   const [pending, startTransition] = useTransition();
 
   function aplicar(novo: PedidoStatus) {
     if (novo === "CANCELADO") {
       if (!confirm("Cancelar este pedido? A ação pode ser revertida depois.")) return;
+    }
+    if (novo === "ENTREGUE") {
+      if (!confirm("Marcar como entregue? O pedido sai do painel e isso não pode ser desfeito.")) return;
     }
     startTransition(async () => {
       const r = await mudarStatusPedido(pedidoId, novo);

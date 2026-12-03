@@ -120,51 +120,59 @@ export default async function DashboardPage() {
           <h2 className="label-eyebrow mb-3">Acesso rápido</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <NavCard
-              href="/orcamentos/novo"
+              href="/calculadora?tipo=dtf"
               n="01"
-              icon={<FileText className="size-4" />}
-              title="Novo orçamento"
-              desc="Calculadora embutida, multi-item, gera PDF e link WhatsApp."
+              icon={<Calculator className="size-4" />}
+              title="Calculadora DTF"
+              desc="Orçamento para o WhatsApp e fechamento da venda."
               primary
             />
             <NavCard
-              href="/orcamentos"
+              href="/producao"
               n="02"
+              icon={<Kanban className="size-4" />}
+              title="Pedidos em execução"
+              desc="Andamento, prazos e rastreio."
+              primary
+            />
+            <NavCard
+              href="/orcamentos/novo"
+              n="03"
+              icon={<FileText className="size-4" />}
+              title="Novo orçamento"
+              desc="Calculadora embutida, multi-item, gera PDF e link WhatsApp."
+            />
+            <NavCard
+              href="/orcamentos"
+              n="04"
               icon={<FileText className="size-4" />}
               title="Orçamentos"
               desc="Lista, filtros, status e conversão."
             />
             <NavCard
               href="/pedidos"
-              n="03"
+              n="05"
               icon={<Box className="size-4" />}
               title="Pedidos"
               desc="Em produção, prazos, etapas, pagamentos."
             />
             <NavCard
-              href="/producao"
-              n="04"
-              icon={<Kanban className="size-4" />}
-              title="Kanban"
-              desc="Visão de produção em colunas."
-            />
-            <NavCard
               href="/calculadora"
-              n="05"
+              n="06"
               icon={<Calculator className="size-4" />}
               title="Calculadora"
               desc="Cotação rápida — m², cartela ou DTF."
             />
             <NavCard
               href="/clientes"
-              n="06"
+              n="07"
               icon={<Users className="size-4" />}
               title="Clientes"
               desc="Cadastro e busca."
             />
             <NavCard
               href="/comissoes"
-              n="07"
+              n="08"
               icon={<Wallet className="size-4" />}
               title={isVendedor ? "Minhas comissões" : "Comissões"}
               desc={
@@ -175,24 +183,17 @@ export default async function DashboardPage() {
             />
             <NavCard
               href="/relatorios"
-              n="08"
+              n="09"
               icon={<TrendingUp className="size-4" />}
               title="Relatórios"
               desc="Faturamento, conversão, top materiais."
             />
             <NavCard
               href="/configuracoes"
-              n="09"
+              n="10"
               icon={<Settings className="size-4" />}
               title="Configurações"
               desc="Catálogo de preços e templates."
-            />
-            <NavCard
-              href="/calculadora?tipo=dtf"
-              n="10"
-              icon={<Calculator className="size-4" />}
-              title="Calculadora DTF"
-              desc="Orçamento por metro linear para cliente ou revendedor."
             />
           </div>
         </section>

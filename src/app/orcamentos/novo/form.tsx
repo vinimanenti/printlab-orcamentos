@@ -15,6 +15,8 @@ import {
   type CalculoAcabamento,
 } from "@/lib/calculadoras";
 import { criarOrcamento } from "@/lib/actions/orcamentos";
+import type { ClienteResumo } from "@/lib/actions/clientes";
+import { ClientePicker } from "@/components/cliente-picker";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -32,13 +34,6 @@ import {
 } from "@/components/ui/select";
 
 const NENHUM = "__nenhum__";
-
-export type ClienteOption = {
-  id: string;
-  nome: string;
-  tipo: "PF" | "PJ";
-  telefone: string;
-};
 
 export type CatalogoData = {
   materiais: (CalculoMaterial & { nome: string })[];
@@ -89,23 +84,18 @@ function novoItem(catalogo: CatalogoData): ItemForm {
 }
 
 export function NovoOrcamentoForm({
-  clientes,
   catalogo,
   produtosPorCliente,
-  clientePreSelecionado,
+  clienteInicial,
 }: {
-  clientes: ClienteOption[];
   catalogo: CatalogoData;
   produtosPorCliente: Record<string, ClienteProdutoOption[]>;
-  clientePreSelecionado?: string;
+  clienteInicial: ClienteResumo | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [clienteId, setClienteId] = useState<string>(
-    clientePreSelecionado && clientes.some((c) => c.id === clientePreSelecionado)
-      ? clientePreSelecionado
-      : clientes[0]?.id ?? "",
-  );
+  const [cliente, setCliente] = useState<ClienteResumo | null>(clienteInicial);
+  const clienteId = cliente?.id ?? "";
   const [validadeDias, setValidadeDias] = useState(String(catalogo.validadeOrcamentoDias));
   const [prazoDias, setPrazoDias] = useState("");
   const [condicoesPagamento, setCondicoesPagamento] = useState("");
@@ -243,15 +233,6 @@ export function NovoOrcamentoForm({
     });
   }
 
-  // Mapas {id → label} para o Base UI conseguir exibir o nome
-  // no SelectValue em vez do CUID cru.
-  const clientesItems = Object.fromEntries(
-    clientes.map((c) => [
-      c.id,
-      `${c.nome}${c.tipo === "PJ" ? " (empresa)" : ""} — ${c.telefone}`,
-    ]),
-  );
-
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       {/* ============= CENTRAL: ITENS ============= */}
@@ -262,23 +243,7 @@ export function NovoOrcamentoForm({
             <CardDescription>Quem está pedindo este orçamento.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Select
-              value={clienteId}
-              onValueChange={(v) => v && setClienteId(v)}
-              items={clientesItems}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Selecione um cliente" />
-              </SelectTrigger>
-              <SelectContent>
-                {clientes.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.nome}
-                    {c.tipo === "PJ" ? " (empresa)" : ""} — {c.telefone}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ClientePicker value={cliente} onChange={setCliente} />
           </CardContent>
         </Card>
 

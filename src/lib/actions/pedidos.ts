@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { verifySession } from "@/lib/session";
+import { podeVer, verifySession } from "@/lib/session";
 import { proximoNumero } from "@/lib/numbering";
 
 /**
@@ -24,6 +24,13 @@ async function denyIfReadOnly(): Promise<PedidoActionResult | null> {
     return { error: "Financeiro só visualiza. Solicite alteração ao vendedor ou produção." };
   }
   return null;
+}
+
+/** Vendedor só altera os próprios pedidos. */
+async function podeAlterarPedido(id: string): Promise<boolean> {
+  const user = await verifySession();
+  const pedido = await prisma.pedido.findUnique({ where: { id }, select: { vendedorId: true } });
+  return pedido !== null && podeVer(user, pedido);
 }
 
 async function denyIfNotSalesperson(): Promise<PedidoActionResult | null> {
@@ -50,8 +57,6 @@ export async function converterOrcamentoEmPedido(
 ): Promise<PedidoActionResult> {
   const denied = await denyIfNotSalesperson();
   if (denied) return denied;
-
-  const user = await verifySession();
 
   const orcamento = await prisma.orcamento.findUnique({
     where: { id: orcamentoId },
@@ -103,7 +108,8 @@ export async function converterOrcamentoEmPedido(
           numero,
           orcamentoId: orcamento.id,
           clienteId: orcamento.clienteId,
-          vendedorId: user.id,
+          // A comissão é de quem fez a venda, não de quem converteu.
+          vendedorId: orcamento.vendedorId,
           status: "AGUARDANDO_ARTE",
           prazoEntrega: orcamento.prazoEntregaDias
             ? new Date(Date.now() + orcamento.prazoEntregaDias * 24 * 60 * 60 * 1000)
@@ -167,6 +173,7 @@ export async function mudarStatusPedido(
 
   const parsed = statusSchema.safeParse(novoStatus);
   if (!parsed.success) return { error: "Status inválido" };
+  if (!(await podeAlterarPedido(id))) return { error: "Pedido não encontrado." };
 
   const update: Prisma.PedidoUpdateInput = { status: parsed.data };
   if (parsed.data === "ENTREGUE") update.entregueEm = new Date();
@@ -206,11 +213,34 @@ export async function mudarStatusPedido(
     });
     revalidatePath("/pedidos");
     revalidatePath(`/pedidos/${id}`);
+    revalidatePath("/producao");
     revalidatePath("/comissoes");
     return { ok: true };
   } catch (e) {
     console.error("Erro ao atualizar status:", e);
     return { error: "Erro ao atualizar status do pedido." };
+  }
+}
+
+/** Salva o código de rastreio. Vazio remove o código. */
+export async function salvarRastreio(pedidoId: string, codigo: string): Promise<PedidoActionResult> {
+  const denied = await denyIfReadOnly();
+  if (denied) return denied;
+
+  const parsed = z.string().trim().max(60).safeParse(codigo);
+  if (!parsed.success) return { error: "O código de rastreio pode ter até 60 caracteres." };
+  if (!(await podeAlterarPedido(pedidoId))) return { error: "Pedido não encontrado." };
+
+  try {
+    await prisma.pedido.update({
+      where: { id: pedidoId },
+      data: { codigoRastreio: parsed.data || null },
+    });
+    revalidatePath("/producao");
+    revalidatePath(`/pedidos/${pedidoId}`);
+    return { ok: true };
+  } catch {
+    return { error: "Erro ao salvar o rastreio." };
   }
 }
 

@@ -4,7 +4,6 @@ import { prisma } from "@/lib/prisma";
 import { AppHeader } from "@/components/app-header";
 import {
   NovoOrcamentoForm,
-  type ClienteOption,
   type CatalogoData,
   type ClienteProdutoOption,
 } from "./form";
@@ -23,18 +22,19 @@ export default async function NovoOrcamentoPage({
   const { cliente: clientePreSelecionado } = await searchParams;
 
   const [
-    clientesRaw,
+    clienteInicial,
     materiaisRaw,
     impressoesRaw,
     acabamentosRaw,
     config,
     produtosRaw,
   ] = await Promise.all([
-    prisma.cliente.findMany({
-      where: { ativo: true },
-      orderBy: { nome: "asc" },
-      select: { id: true, nome: true, tipo: true, telefone: true },
-    }),
+    clientePreSelecionado
+      ? prisma.cliente.findFirst({
+          where: { id: clientePreSelecionado, ativo: true },
+          select: { id: true, nome: true, telefone: true },
+        })
+      : null,
     prisma.material.findMany({ where: { ativo: true }, orderBy: { nome: "asc" } }),
     prisma.tipoImpressao.findMany({ where: { ativo: true }, orderBy: { nome: "asc" } }),
     prisma.acabamento.findMany({ where: { ativo: true }, orderBy: { nome: "asc" } }),
@@ -45,7 +45,6 @@ export default async function NovoOrcamentoPage({
     }),
   ]);
 
-  const clientes: ClienteOption[] = clientesRaw;
   const catalogo: CatalogoData = {
     materiais: materiaisRaw.map((m) => ({
       id: m.id,
@@ -99,10 +98,9 @@ export default async function NovoOrcamentoPage({
       />
       <main className="mx-auto max-w-6xl px-4 sm:px-6 py-6">
         <NovoOrcamentoForm
-          clientes={clientes}
           catalogo={catalogo}
           produtosPorCliente={produtosPorCliente}
-          clientePreSelecionado={clientePreSelecionado}
+          clienteInicial={clienteInicial}
         />
       </main>
     </div>

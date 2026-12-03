@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { startTransition, useState, useActionState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { EnderecoDados } from "@/lib/endereco";
+import { formatarTelefone } from "@/lib/telefone";
 import { salvarCliente, type ClienteActionResult } from "@/lib/actions/clientes";
 
 export type ClienteDialogData = {
@@ -35,7 +37,18 @@ export type ClienteDialogData = {
   whatsapp: string | null;
   observacoes: string | null;
   ativo: boolean;
+  endereco: EnderecoDados | null;
 };
+
+const camposEndereco = [
+  { name: "cep", label: "CEP", maxLength: 10, className: "col-span-2" },
+  { name: "logradouro", label: "Rua", maxLength: 150, className: "col-span-4" },
+  { name: "numero", label: "Número", maxLength: 20, className: "col-span-2" },
+  { name: "complemento", label: "Complemento", maxLength: 100, className: "col-span-4" },
+  { name: "bairro", label: "Bairro", maxLength: 100, className: "col-span-6" },
+  { name: "cidade", label: "Cidade", maxLength: 100, className: "col-span-4" },
+  { name: "uf", label: "UF", maxLength: 2, className: "col-span-2" },
+] as const;
 
 export function ClienteDialog({
   cliente,
@@ -71,7 +84,7 @@ export function ClienteDialog({
         </Button>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{cliente ? "Editar cliente" : "Novo cliente"}</DialogTitle>
             <DialogDescription>
@@ -79,7 +92,18 @@ export function ClienteDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <form action={action} className="space-y-4">
+          {/* onSubmit em vez de action: o React limparia os campos quando o servidor recusa os dados. */}
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              startTransition(() => action(formData));
+            }}
+          >
+            {state && "error" in state && state.duplicado && (
+              <input type="hidden" name="confirmarTelefone" value={state.duplicado.telefone} />
+            )}
             {cliente && <input type="hidden" name="id" value={cliente.id} />}
 
             <div className="grid grid-cols-3 gap-3">
@@ -143,7 +167,7 @@ export function ClienteDialog({
                   name="telefone"
                   required
                   inputMode="tel"
-                  defaultValue={cliente?.telefone}
+                  defaultValue={formatarTelefone(cliente?.telefone ?? "")}
                   placeholder="(11) 98765-4321"
                 />
               </div>
@@ -153,7 +177,7 @@ export function ClienteDialog({
                   id="whatsapp"
                   name="whatsapp"
                   inputMode="tel"
-                  defaultValue={cliente?.whatsapp ?? ""}
+                  defaultValue={formatarTelefone(cliente?.whatsapp ?? "")}
                   placeholder="(11) 98765-4321"
                 />
                 <p className="text-xs text-muted-foreground">
@@ -161,6 +185,23 @@ export function ClienteDialog({
                 </p>
               </div>
             </div>
+
+            <fieldset className="space-y-3">
+              <legend className="mb-2 font-medium">Endereço de entrega (opcional)</legend>
+              <div className="grid grid-cols-6 gap-3">
+                {camposEndereco.map((c) => (
+                  <div key={c.name} className={`space-y-1.5 ${c.className}`}>
+                    <Label htmlFor={c.name}>{c.label}</Label>
+                    <Input
+                      id={c.name}
+                      name={c.name}
+                      maxLength={c.maxLength}
+                      defaultValue={cliente?.endereco?.[c.name] ?? ""}
+                    />
+                  </div>
+                ))}
+              </div>
+            </fieldset>
 
             <div className="space-y-1.5">
               <Label htmlFor="observacoes">Observações</Label>
@@ -199,7 +240,11 @@ export function ClienteDialog({
                 Cancelar
               </Button>
               <Button type="submit" disabled={pending}>
-                {pending ? "Salvando…" : "Salvar"}
+                {pending
+                  ? "Salvando…"
+                  : state && "error" in state && state.duplicado
+                    ? "Salvar mesmo assim"
+                    : "Salvar"}
               </Button>
             </DialogFooter>
           </form>

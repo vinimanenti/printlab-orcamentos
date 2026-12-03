@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "@/lib/prisma";
+import { formatarTelefone } from "@/lib/telefone";
 import { verifySession } from "@/lib/session";
 import { lerArquivo } from "@/lib/storage";
 import { OrcamentoPDF, type OrcamentoPDFData } from "@/lib/pdf/orcamento-pdf";
@@ -57,7 +58,7 @@ export async function GET(
       nome: o.cliente.nome,
       tipo: o.cliente.tipo,
       documento: o.cliente.documento,
-      telefone: o.cliente.telefone,
+      telefone: formatarTelefone(o.cliente.telefone),
       email: o.cliente.email,
     },
     vendedor: { nome: o.vendedor.nome },

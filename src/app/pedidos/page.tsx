@@ -87,7 +87,7 @@ export default async function PedidosPage({
           }
           actions={
             <Link href="/producao" className={buttonVariants({ variant: "outline" })}>
-              Kanban →
+              Pedidos em execução →
             </Link>
           }
         />

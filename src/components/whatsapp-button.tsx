@@ -3,6 +3,7 @@
 import { MessageCircle, Copy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { numeroWhatsApp } from "@/lib/telefone";
 
 /**
  * Botão genérico de WhatsApp — copia texto e abre wa.me.
@@ -19,6 +20,7 @@ export function WhatsAppButton({
   variant = "default",
   size = "sm",
   showCopy = true,
+  copyLabel = "Copiar",
 }: {
   /** Texto pronto da mensagem (já com {{vars}} substituídas) */
   texto: string;
@@ -29,6 +31,7 @@ export function WhatsAppButton({
   variant?: "default" | "outline" | "ghost" | "secondary";
   size?: "sm" | "default" | "lg";
   showCopy?: boolean;
+  copyLabel?: string;
 }) {
   function copiar() {
     navigator.clipboard.writeText(texto).then(
@@ -38,11 +41,7 @@ export function WhatsAppButton({
   }
 
   function abrirWhatsApp() {
-    const fone = (telefone ?? "").replace(/\D/g, "");
-    const numeroComDDI = fone && !fone.startsWith("55") ? "55" + fone : fone;
-    const url = fone
-      ? `https://wa.me/${numeroComDDI}?text=${encodeURIComponent(texto)}`
-      : `https://wa.me/?text=${encodeURIComponent(texto)}`;
+    const url = `https://wa.me/${numeroWhatsApp(telefone ?? "")}?text=${encodeURIComponent(texto)}`;
     window.open(url, "_blank", "noopener");
   }
 
@@ -51,7 +50,7 @@ export function WhatsAppButton({
       {showCopy && (
         <Button variant="outline" size={size} onClick={copiar} title="Copiar texto">
           <Copy className="size-4" />
-          {!iconOnly && " Copiar"}
+          {!iconOnly && ` ${copyLabel}`}
         </Button>
       )}
       <Button variant={variant} size={size} onClick={abrirWhatsApp}>

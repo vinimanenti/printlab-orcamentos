@@ -9,16 +9,16 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const campos = [
-  { name: "cliente", label: "Cliente final (R$/m)" },
-  { name: "revendedor", label: "Revendedor (R$/m)" },
-  { name: "abaixo10Cm", label: "Abaixo de 10 cm (R$/m)" },
+  { name: "a4", label: "Folha A4 — 29 × 21,7 cm (R$)" },
+  { name: "a3", label: "Folha A3 — 29 × 42 cm (R$)" },
+  { name: "metro", label: "Metro linear — 29 cm (R$)" },
 ] as const;
 
 export function DtfPrecosForm({ initial, podeEditar }: { initial: DtfPricing; podeEditar: boolean }) {
   const [values, setValues] = useState(() => ({
-    cliente: initial.cliente.toFixed(2).replace(".", ","),
-    revendedor: initial.revendedor.toFixed(2).replace(".", ","),
-    abaixo10Cm: initial.abaixo10Cm.toFixed(2).replace(".", ","),
+    a4: initial.a4.toFixed(2).replace(".", ","),
+    a3: initial.a3.toFixed(2).replace(".", ","),
+    metro: initial.metro.toFixed(2).replace(".", ","),
   }));
   const [state, action, pending] = useActionState<DtfActionResult | undefined, FormData>(salvarPrecosDtf, undefined);
 
@@ -26,12 +26,12 @@ export function DtfPrecosForm({ initial, podeEditar }: { initial: DtfPricing; po
     <form action={action} className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Tarifas por metro linear</CardTitle>
+          <CardTitle>Tabela de preços</CardTitle>
           <CardDescription>Os valores salvos passam a valer para toda a equipe ao abrir a calculadora.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <fieldset disabled={!podeEditar || pending} className="grid gap-4 sm:grid-cols-3">
-            <legend className="sr-only">Preços DTF em reais por metro</legend>
+            <legend className="sr-only">Preços DTF em reais</legend>
             {campos.map(({ name, label }) => (
               <div key={name} className="space-y-1.5">
                 <Label htmlFor={name}>{label}</Label>
@@ -49,7 +49,7 @@ export function DtfPrecosForm({ initial, podeEditar }: { initial: DtfPricing; po
             ))}
           </fieldset>
           <p className="text-sm text-muted-foreground">
-            A tarifa abaixo de 10 cm vale para cliente final e revendedor e considera a metragem total do orçamento, incluindo os espaços entre adesivos. A partir de 10 cm, vale a tarifa do tipo de cliente. Não há desconto por quantidade.
+            O preço depende do comprimento de rolo usado pelo pedido inteiro. Até a A4, vale o preço da A4; até a A3, o da A3. Entre a A3 e 1 metro, o valor sobe proporcionalmente. Acima de 1 metro, é proporcional ao preço do metro.
           </p>
           {!podeEditar && <p className="text-sm text-muted-foreground">Somente leitura — apenas administradores podem alterar os preços.</p>}
         </CardContent>

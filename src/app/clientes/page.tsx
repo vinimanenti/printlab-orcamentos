@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/table";
 import { ClienteDialog } from "./cliente-dialog";
 import { PageHeader } from "@/components/page-header";
+import { filtroBuscaCliente } from "@/lib/cliente-busca";
+import { formatarTelefone } from "@/lib/telefone";
 
 export const metadata = { title: "Clientes" };
 
@@ -28,25 +30,16 @@ export default async function ClientesPage({
   const podeEditar = user.perfil === "ADM" || user.perfil === "VEN";
 
   const termo = q.trim();
-  const soDigitos = termo.replace(/\D/g, "");
   const where = {
     AND: [
       arquivados === "1" ? {} : { ativo: true },
-      termo
-        ? {
-            OR: [
-              { nome: { contains: termo, mode: "insensitive" as const } },
-              soDigitos.length >= 4 ? { telefone: { contains: soDigitos } } : null,
-              soDigitos.length >= 4 ? { whatsapp: { contains: soDigitos } } : null,
-              soDigitos.length >= 4 ? { documento: { contains: soDigitos } } : null,
-            ].filter((c): c is NonNullable<typeof c> => c !== null),
-          }
-        : {},
+      filtroBuscaCliente(termo),
     ],
   };
 
   const clientes = await prisma.cliente.findMany({
     where,
+    include: { enderecos: { where: { principal: true }, take: 1 } },
     orderBy: [{ ativo: "desc" }, { nome: "asc" }],
     take: 200,
   });
@@ -135,9 +128,9 @@ export default async function ClientesPage({
                     <TableCell>
                       <Badge variant="outline">{c.tipo === "PJ" ? "Empresa" : "PF"}</Badge>
                     </TableCell>
-                    <TableCell className="tabular-nums">{c.telefone}</TableCell>
+                    <TableCell className="tabular-nums">{formatarTelefone(c.telefone)}</TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
-                      {c.whatsapp || "—"}
+                      {c.whatsapp ? formatarTelefone(c.whatsapp) : "—"}
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
                       {formatDoc(c.documento, c.tipo)}
@@ -155,6 +148,7 @@ export default async function ClientesPage({
                             whatsapp: c.whatsapp,
                             observacoes: c.observacoes,
                             ativo: c.ativo,
+                            endereco: c.enderecos[0] ?? null,
                           }}
                         />
                       )}

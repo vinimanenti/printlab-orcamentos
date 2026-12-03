@@ -1,60 +1,159 @@
 import Decimal from "decimal.js";
 
-export type CustomerType = "cliente" | "revendedor";
-export type DtfItemInput = { widthCm: number; heightCm: number; qty: number };
-
-export const ROLL_WIDTH = 30; // cm
-export const STICKER_GAP_CM = 2;
-export type DtfPricing = { cliente: number; revendedor: number; abaixo10Cm: number };
-export const DEFAULT_DTF_PRICING: Readonly<DtfPricing> = {
-  cliente: 150,
-  revendedor: 100,
-  abaixo10Cm: 200,
+export type DtfItemInput = { larguraCm: number; alturaCm: number; quantidade: number };
+export type DtfPricing = { a4: number; a3: number; metro: number };
+export type DtfResultado = {
+  /** Comprimento de rolo usado pelo pedido inteiro. */
+  comprimentoCm: number;
+  total: number;
+  /** Parte do total que cabe a cada item, na ordem recebida. A soma é igual ao total. */
+  precosItens: number[];
 };
 
-function measureItem({ widthCm, heightCm, qty }: DtfItemInput, hasPreviousItem: boolean) {
-  if (![widthCm, heightCm, qty].every(Number.isFinite) || widthCm <= 0 || widthCm > ROLL_WIDTH || heightCm <= 0 || !Number.isSafeInteger(qty) || qty <= 0) return null;
-  // O espaço entre grupos pertence ao próximo item; não há espaço após o último adesivo.
-  const gapCount = qty - 1 + (hasPreviousItem ? 1 : 0);
-  const gapCm = gapCount * STICKER_GAP_CM;
-  const length = new Decimal(heightCm).times(qty).plus(gapCm);
-  const linearCm = length.toNumber();
-  const linearM = length.div(100).toNumber();
-  if (!Number.isFinite(linearCm) || !Number.isFinite(linearM)) return null;
-  return { widthCm, heightCm, qty, gapCm, linearCm, linearM };
+export const LARGURA_UTIL_CM = 29;
+export const ESPACO_CM = 0.3;
+export const COMPRIMENTO_A4_CM = 21.7;
+export const COMPRIMENTO_A3_CM = 42;
+export const MAX_ITENS_DTF = 50;
+export const DEFAULT_DTF_PRICING: Readonly<DtfPricing> = { a4: 35, a3: 55, metro: 120 };
+
+/** Converte os preços salvos em ConfiguracaoSistema; sem configuração, usa os padrões. */
+export function precosDtf(
+  config: { dtfPrecoA4: unknown; dtfPrecoA3: unknown; dtfPrecoMetro: unknown } | null,
+): DtfPricing {
+  return config
+    ? { a4: Number(config.dtfPrecoA4), a3: Number(config.dtfPrecoA3), metro: Number(config.dtfPrecoMetro) }
+    : DEFAULT_DTF_PRICING;
 }
 
-function priceItem(item: NonNullable<ReturnType<typeof measureItem>>, orderLinearCm: number, type: CustomerType, pricing: DtfPricing) {
-  let pricePerM = pricing[type];
-  let alert = null;
+const MAX_LADO_CM = 1000;
+const MAX_QUANTIDADE = 100_000;
 
-  if (orderLinearCm < 10) {
-    pricePerM = pricing.abaixo10Cm;
-    alert = "Orçamento abaixo de 10 cm lineares no total — tarifa mínima aplicada";
+// O encaixe é feito em décimos de milímetro inteiros, para não acumular erro decimal.
+const unidades = (cm: number) => Math.round(cm * 100);
+const LARGURA = unidades(LARGURA_UTIL_CM);
+const ESPACO = unidades(ESPACO_CM);
+
+/** Lê um número digitado com vírgula ou ponto. Texto vazio ou inválido vira NaN. */
+export function lerNumero(texto: string): number {
+  const limpo = texto.trim().replace(",", ".");
+  return limpo === "" ? NaN : Number(limpo);
+}
+
+export function erroItemDtf({ larguraCm, alturaCm, quantidade }: DtfItemInput): string | null {
+  if (!(unidades(larguraCm) > 0) || !(unidades(alturaCm) > 0)) return "Informe a largura e a altura.";
+  if (!Number.isInteger(quantidade) || quantidade < 1) return "Informe a quantidade.";
+  if (quantidade > MAX_QUANTIDADE) return "A quantidade máxima é 100.000.";
+  if (unidades(Math.min(larguraCm, alturaCm)) > LARGURA) {
+    return `Não cabe no rolo: um dos lados precisa ter até ${LARGURA_UTIL_CM} cm.`;
+  }
+  if (Math.max(larguraCm, alturaCm) > MAX_LADO_CM) return "O lado maior pode ter até 10 metros.";
+  return null;
+}
+
+type Grupo = { largura: number; altura: number; quantidade: number };
+
+/** Preenche as fileiras da arte mais alta para a mais baixa e devolve o comprimento usado. */
+function encaixar(grupos: Grupo[]): number {
+  // Fileiras com a mesma sobra são contadas juntas, para o tempo não depender da quantidade.
+  let fileiras: { livre: number; total: number }[] = [];
+  let comprimento = -ESPACO;
+
+  for (const g of [...grupos].sort((a, b) => b.altura - a.altura || b.largura - a.largura)) {
+    const passo = g.largura + ESPACO;
+    let resta = g.quantidade;
+    const proximas: typeof fileiras = [];
+
+    const ocupar = (livre: number, total: number) => {
+      const porFileira = Math.floor(livre / passo);
+      const cheias = porFileira > 0 ? Math.min(total, Math.floor(resta / porFileira)) : 0;
+      resta -= cheias * porFileira;
+      if (cheias > 0) proximas.push({ livre: livre - porFileira * passo, total: cheias });
+      let sobram = total - cheias;
+      if (sobram > 0 && porFileira > 0 && resta > 0) {
+        proximas.push({ livre: livre - resta * passo, total: 1 });
+        resta = 0;
+        sobram--;
+      }
+      if (sobram > 0) proximas.push({ livre, total: sobram });
+    };
+
+    for (const f of fileiras) ocupar(f.livre, f.total);
+    if (resta > 0) {
+      const porFileira = Math.floor((LARGURA + ESPACO) / passo);
+      const novas = Math.ceil(resta / porFileira);
+      comprimento += novas * (g.altura + ESPACO);
+      ocupar(LARGURA + ESPACO, novas);
+    }
+    fileiras = proximas;
+  }
+  return comprimento;
+}
+
+function menorComprimento(itens: DtfItemInput[]): number {
+  // Medidas iguais são um grupo só, mesmo digitadas em linhas separadas ou invertidas.
+  const porMedida = new Map<string, { menor: number; maior: number; quantidade: number }>();
+  for (const it of itens) {
+    const [menor, maior] = [unidades(it.larguraCm), unidades(it.alturaCm)].sort((a, b) => a - b);
+    const chave = `${menor}x${maior}`;
+    const atual = porMedida.get(chave);
+    if (atual) atual.quantidade += it.quantidade;
+    else porMedida.set(chave, { menor, maior, quantidade: it.quantidade });
   }
 
-  const total = new Decimal(item.linearM).times(pricePerM).toDecimalPlaces(2).toNumber();
-  if (!Number.isFinite(total) || total > Number.MAX_SAFE_INTEGER / 100) return null;
-  return { ...item, pricePerM, total, alert };
+  const medidas = [...porMedida.values()];
+  const emPe = (m: (typeof medidas)[number]): Grupo => ({ largura: m.menor, altura: m.maior, quantidade: m.quantidade });
+  const deitada = (m: (typeof medidas)[number]): Grupo =>
+    m.maior <= LARGURA ? { largura: m.maior, altura: m.menor, quantidade: m.quantidade } : emPe(m);
+
+  // Com poucas medidas testa todas as rotações; com muitas, só as três mais promissoras.
+  if (medidas.length <= 8) {
+    let melhor = Infinity;
+    for (let combinacao = 0; combinacao < 2 ** medidas.length; combinacao++) {
+      melhor = Math.min(melhor, encaixar(medidas.map((m, i) => ((combinacao >> i) & 1 ? deitada(m) : emPe(m)))));
+    }
+    return melhor;
+  }
+  const individual = medidas.map((m) => (encaixar([deitada(m)]) < encaixar([emPe(m)]) ? deitada(m) : emPe(m)));
+  return Math.min(encaixar(medidas.map(emPe)), encaixar(medidas.map(deitada)), encaixar(individual));
 }
 
-export function calcItems(items: DtfItemInput[], type: CustomerType, pricing: DtfPricing = DEFAULT_DTF_PRICING) {
-  let hasPreviousItem = false;
-  const measured = items.map((input) => {
-    const item = measureItem(input, hasPreviousItem);
-    // Itens incompletos ou fora dos limites não alteram a metragem dos demais.
-    if (!item || !priceItem(item, item.linearCm, type, pricing)) return null;
-    hasPreviousItem = true;
-    return item;
+function precoPorComprimento(cm: number, { a4, a3, metro }: DtfPricing): number {
+  if (cm <= COMPRIMENTO_A4_CM) return a4;
+  if (cm <= COMPRIMENTO_A3_CM) return a3;
+  const preco =
+    cm <= 100
+      ? new Decimal(metro).minus(a3).times(new Decimal(cm).minus(COMPRIMENTO_A3_CM)).div(100 - COMPRIMENTO_A3_CM).plus(a3)
+      : new Decimal(metro).times(cm).div(100);
+  return preco.toDecimalPlaces(2).toNumber();
+}
+
+/** Calcula o pedido inteiro. Devolve null se não houver itens ou se algum for inválido. */
+export function calcularDtf(itens: DtfItemInput[], pricing: DtfPricing): DtfResultado | null {
+  if (itens.length === 0 || itens.length > MAX_ITENS_DTF || itens.some((it) => erroItemDtf(it))) return null;
+
+  const comprimentoCm = menorComprimento(itens) / 100;
+  const total = precoPorComprimento(comprimentoCm, pricing);
+
+  const areas = itens.map((it) => it.larguraCm * it.alturaCm * it.quantidade);
+  const areaTotal = areas.reduce((s, a) => s + a, 0);
+  const totalCentavos = Math.round(total * 100);
+  const centavos = areas.map((a) => Math.floor((totalCentavos * a) / areaTotal));
+  centavos[centavos.length - 1] += totalCentavos - centavos.reduce((s, c) => s + c, 0);
+
+  return { comprimentoCm, total, precosItens: centavos.map((c) => c / 100) };
+}
+
+export function textoOrcamentoDtf(
+  itens: (DtfItemInput & { descricao: string })[],
+  total: number,
+  empresa: string,
+): string {
+  const n = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const linhas = itens.map(({ larguraCm, alturaCm, quantidade, descricao }) => {
+    const nome = descricao.trim() ? ` — ${descricao.trim()}` : "";
+    return `• ${n(quantidade)} ${quantidade === 1 ? "adesivo" : "adesivos"} ${n(larguraCm)} × ${n(alturaCm)} cm${nome}`;
   });
-  const orderLinearCm = measured.reduce(
-    (sum, item) => sum.plus(item?.linearCm ?? 0),
-    new Decimal(0),
-  ).toNumber();
-
-  return measured.map((item) => item ? priceItem(item, orderLinearCm, type, pricing) : null);
+  const valor = total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `*Orçamento DTF — ${empresa}*\n\n${linhas.join("\n")}\n\n*Total: R$ ${valor}*`;
 }
-
-export const calcItem = (widthCm: number, heightCm: number, qty: number, type: CustomerType, pricing: DtfPricing = DEFAULT_DTF_PRICING) => {
-  return calcItems([{ widthCm, heightCm, qty }], type, pricing)[0];
-};
