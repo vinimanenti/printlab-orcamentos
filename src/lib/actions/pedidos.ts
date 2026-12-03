@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { addBusinessDays } from "date-fns";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -96,7 +97,7 @@ export async function converterOrcamentoEmPedido(
           vendedorId: orcamento.vendedorId,
           status: "AGUARDANDO_ARTE",
           prazoEntrega: orcamento.prazoEntregaDias
-            ? new Date(Date.now() + orcamento.prazoEntregaDias * 24 * 60 * 60 * 1000)
+            ? addBusinessDays(new Date(), orcamento.prazoEntregaDias)
             : null,
           observacoes: orcamento.observacoes,
           total: orcamento.total,
@@ -169,6 +170,7 @@ export async function mudarStatusPedido(
         data: update,
         include: {
           vendedor: { select: { id: true, perfil: true, comissaoPct: true } },
+          orcamento: { select: { frete: true } },
           comissao: true,
         },
       });
@@ -180,7 +182,8 @@ export async function mudarStatusPedido(
         pedido.vendedor.perfil === "VEN" &&
         Number(pedido.vendedor.comissaoPct) > 0
       ) {
-        const base = new Prisma.Decimal(pedido.total);
+        // O frete é repassado à transportadora: não gera comissão.
+        const base = pedido.total.minus(pedido.orcamento.frete);
         const pct = new Prisma.Decimal(pedido.vendedor.comissaoPct);
         const valor = base.mul(pct).div(100);
         await tx.comissao.create({

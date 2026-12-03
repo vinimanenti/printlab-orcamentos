@@ -280,6 +280,8 @@ model Orcamento {
   prazoEntregaDias   Int?
   subtotal           Decimal         @default(0) @db.Decimal(12, 2)
   desconto           Decimal         @default(0) @db.Decimal(12, 2)
+  /// Já somado em total. Não entra na comissão.
+  frete              Decimal         @default(0) @db.Decimal(12, 2)
   total              Decimal         @default(0) @db.Decimal(12, 2)
   motivoPerdaId      String?
   observacaoPerda    String?

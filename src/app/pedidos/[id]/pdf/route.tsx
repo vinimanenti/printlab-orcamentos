@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       include: {
         cliente: { include: { enderecos: { where: { principal: true }, take: 1 } } },
         vendedor: { select: { nome: true } },
-        orcamento: { select: { subtotal: true, desconto: true, condicoesPagamento: true } },
+        orcamento: { select: { subtotal: true, desconto: true, frete: true, condicoesPagamento: true } },
         itens: {
           orderBy: { ordem: "asc" },
           include: {
@@ -46,6 +46,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         condicoesPagamento: p.orcamento.condicoesPagamento,
         subtotal: Number(p.orcamento.subtotal),
         desconto: Number(p.orcamento.desconto),
+        frete: Number(p.orcamento.frete),
         total: Number(p.total),
         cliente: {
           nome: p.cliente.nome,

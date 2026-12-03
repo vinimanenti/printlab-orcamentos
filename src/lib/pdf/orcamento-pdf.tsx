@@ -13,6 +13,7 @@ import {
 import { format, addDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatBRL } from "@/lib/calculadoras";
+import { diasUteis } from "@/lib/condicoes";
 import { formatarDocumento } from "@/lib/documento";
 
 /**
@@ -232,6 +233,7 @@ export type OrcamentoPDFData = {
   condicoesPagamento: string | null;
   subtotal: number;
   desconto: number;
+  frete: number;
   total: number;
   cliente: {
     nome: string;
@@ -392,7 +394,7 @@ export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
             {data.prazoEntregaDias != null && (
               <Text style={styles.campo}>
                 <Text style={{ fontFamily: "Helvetica-Bold" }}>Prazo de produção:</Text>{" "}
-                {data.prazoEntregaDias} dias após aprovação
+                {diasUteis(data.prazoEntregaDias)} após aprovação
               </Text>
             )}
             {data.condicoesPagamento && (
@@ -444,6 +446,12 @@ export function OrcamentoPDF({ data }: { data: OrcamentoPDFData }) {
               <View style={styles.totalRow}>
                 <Text>Desconto</Text>
                 <Text>- {formatBRL(data.desconto)}</Text>
+              </View>
+            )}
+            {data.frete > 0 && (
+              <View style={styles.totalRow}>
+                <Text>Frete</Text>
+                <Text>{formatBRL(data.frete)}</Text>
               </View>
             )}
             <View style={styles.totalFinal}>

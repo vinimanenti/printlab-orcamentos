@@ -5,6 +5,7 @@ import { format, addDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { verifySession, podeVer } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
+import { diasUteis } from "@/lib/condicoes";
 import { AppHeader } from "@/components/app-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +69,12 @@ export default async function OrcamentoDetalhePage({
   // Renderiza texto do WhatsApp via template editável.
   // Variáveis disponíveis: {{cliente}}, {{numero}}, {{total}}, {{validade}},
   // {{prazo}}, {{itens}}, {{empresa}}
+  const extras = [
+    Number(o.frete) > 0 && `Frete: ${formatBRL(Number(o.frete))}`,
+    o.condicoesPagamento && `Pagamento: ${o.condicoesPagamento}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
   const itensLinhas = o.itens
     .map((it, ix) => {
       const detalhes = [it.material?.nome, it.impressao?.nome, it.acabamento?.nome]
@@ -88,9 +95,9 @@ export default async function OrcamentoDetalhePage({
       validade: format(validadeAte, "dd/MM/yyyy", { locale: ptBR }),
       prazo:
         o.prazoEntregaDias != null
-          ? `${o.prazoEntregaDias} dias após aprovação`
+          ? `${diasUteis(o.prazoEntregaDias)} após aprovação`
           : "a combinar",
-      itens: itensLinhas,
+      itens: extras ? `${itensLinhas}\n\n${extras}` : itensLinhas,
       empresa: config?.empresaNome ?? "PrintLab",
     },
     // Fallback caso o template tenha sido excluído acidentalmente
@@ -172,7 +179,7 @@ export default async function OrcamentoDetalhePage({
             <CardContent className="text-sm text-muted-foreground">
               <div>Até {format(validadeAte, "dd 'de' MMMM 'de' yyyy", { locale: ptBR })}</div>
               {o.prazoEntregaDias != null && (
-                <div className="mt-1">Prazo de produção: {o.prazoEntregaDias} dias</div>
+                <div className="mt-1">Prazo de produção: {diasUteis(o.prazoEntregaDias)}</div>
               )}
               {o.condicoesPagamento && (
                 <div className="mt-1">Pagamento: {o.condicoesPagamento}</div>
@@ -194,6 +201,12 @@ export default async function OrcamentoDetalhePage({
                 <div className="flex justify-between">
                   <span>Desconto</span>
                   <span className="tabular-nums">− {formatBRL(Number(o.desconto))}</span>
+                </div>
+              )}
+              {Number(o.frete) > 0 && (
+                <div className="flex justify-between">
+                  <span>Frete</span>
+                  <span className="tabular-nums">{formatBRL(Number(o.frete))}</span>
                 </div>
               )}
             </CardContent>

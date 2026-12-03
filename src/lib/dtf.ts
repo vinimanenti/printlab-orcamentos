@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { linhasTotal } from "@/lib/primeira-compra";
+import { linhasCondicoes, type Condicoes } from "@/lib/condicoes";
 
 export type DtfItemInput = { larguraCm: number; alturaCm: number; quantidade: number };
 export type DtfPricing = { a4: number; a3: number; metro: number };
@@ -149,12 +149,12 @@ export function textoOrcamentoDtf(
   itens: (DtfItemInput & { descricao: string })[],
   total: number,
   empresa: string,
-  primeiraCompra = false,
+  condicoes: Condicoes,
 ): string {
   const n = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   const linhas = itens.map(({ larguraCm, alturaCm, quantidade, descricao }) => {
     const nome = descricao.trim() ? ` — ${descricao.trim()}` : "";
     return `• ${n(quantidade)} ${quantidade === 1 ? "adesivo" : "adesivos"} ${n(larguraCm)} × ${n(alturaCm)} cm${nome}`;
   });
-  return [`*Orçamento DTF — ${empresa}*`, "", ...linhas, "", ...linhasTotal(total, primeiraCompra)].join("\n");
+  return [`*Orçamento DTF — ${empresa}*`, "", ...linhas, "", ...linhasCondicoes(total, condicoes)].join("\n");
 }

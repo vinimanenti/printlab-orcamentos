@@ -17,6 +17,8 @@ import {
 import { criarOrcamento } from "@/lib/actions/orcamentos";
 import type { ClienteResumo } from "@/lib/actions/clientes";
 import { ClientePicker } from "@/components/cliente-picker";
+import { PagamentoInput } from "@/components/pagamento-input";
+import { PRAZO_PRODUCAO_PADRAO } from "@/lib/condicoes";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -97,10 +99,11 @@ export function NovoOrcamentoForm({
   const [cliente, setCliente] = useState<ClienteResumo | null>(clienteInicial);
   const clienteId = cliente?.id ?? "";
   const [validadeDias, setValidadeDias] = useState(String(catalogo.validadeOrcamentoDias));
-  const [prazoDias, setPrazoDias] = useState("");
+  const [prazoDias, setPrazoDias] = useState(String(PRAZO_PRODUCAO_PADRAO));
   const [condicoesPagamento, setCondicoesPagamento] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [desconto, setDesconto] = useState("0");
+  const [frete, setFrete] = useState("0");
   const [itens, setItens] = useState<ItemForm[]>([novoItem(catalogo)]);
 
   // Produtos do cliente atualmente selecionado
@@ -163,7 +166,8 @@ export function NovoOrcamentoForm({
 
   const subtotal = resultados.reduce((s, r) => s + (r?.precoTotal ?? 0), 0);
   const descNum = Math.max(0, Number(desconto) || 0);
-  const total = Math.max(0, subtotal - descNum);
+  const freteNum = Math.max(0, Number(frete) || 0);
+  const total = Math.max(0, subtotal - descNum) + freteNum;
 
   function patchItem(uid: string, patch: Partial<ItemForm>) {
     setItens((prev) => prev.map((it) => (it.uid === uid ? { ...it, ...patch } : it)));
@@ -203,6 +207,7 @@ export function NovoOrcamentoForm({
         observacoes,
         condicoesPagamento,
         desconto: descNum,
+        frete: freteNum,
         itens: itens.map((it, ix) => {
           const r = resultados[ix]!;
           return {
@@ -276,6 +281,7 @@ export function NovoOrcamentoForm({
           <CardContent className="space-y-3 text-sm">
             <Row label="Subtotal" value={formatBRL(subtotal)} />
             <Row label="Desconto" value={`− ${formatBRL(descNum)}`} />
+            <Row label="Frete" value={formatBRL(freteNum)} />
             <Separator />
             <Row label="Total" value={formatBRL(total)} strong />
           </CardContent>
@@ -298,7 +304,7 @@ export function NovoOrcamentoForm({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="prazo">Prazo (dias)</Label>
+                <Label htmlFor="prazo">Prazo (dias úteis)</Label>
                 <Input
                   id="prazo"
                   type="number"
@@ -310,26 +316,34 @@ export function NovoOrcamentoForm({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="desc">Desconto (R$)</Label>
-              <Input
-                id="desc"
-                type="number"
-                min="0"
-                step="0.01"
-                value={desconto}
-                onChange={(e) => setDesconto(e.target.value)}
-              />
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="desc">Desconto (R$)</Label>
+                <Input
+                  id="desc"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={desconto}
+                  onChange={(e) => setDesconto(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="frete">Frete (R$)</Label>
+                <Input
+                  id="frete"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={frete}
+                  onChange={(e) => setFrete(e.target.value)}
+                />
+              </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="cond">Forma de pagamento</Label>
-              <Input
-                id="cond"
-                value={condicoesPagamento}
-                onChange={(e) => setCondicoesPagamento(e.target.value)}
-                placeholder="ex: 50% antecipado, 50% na entrega"
-              />
+              <Label htmlFor="cond">Tipo de pagamento</Label>
+              <PagamentoInput id="cond" value={condicoesPagamento} onChange={setCondicoesPagamento} />
             </div>
 
             <div className="space-y-1.5">

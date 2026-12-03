@@ -53,6 +53,7 @@ const novoOrcamentoSchema = z.object({
   observacoes: z.string().trim().max(2000).optional().or(z.literal("")),
   condicoesPagamento: z.string().trim().max(200).optional().or(z.literal("")),
   desconto: z.coerce.number().nonnegative().default(0),
+  frete: z.coerce.number().nonnegative().max(100_000).default(0),
   itens: z.array(itemSchema).min(1, "Inclua ao menos um item"),
 });
 
@@ -69,7 +70,7 @@ export async function criarOrcamento(input: z.infer<typeof novoOrcamentoSchema>)
 
   // Soma os totais dos itens para o orçamento.
   const subtotal = data.itens.reduce((s, it) => s + it.precoTotal, 0);
-  const total = Math.max(0, subtotal - data.desconto);
+  const total = Math.max(0, subtotal - data.desconto) + data.frete;
 
   try {
     const id = await prisma.$transaction(async (tx) => {
@@ -86,6 +87,7 @@ export async function criarOrcamento(input: z.infer<typeof novoOrcamentoSchema>)
           condicoesPagamento: data.condicoesPagamento || null,
           subtotal: new Prisma.Decimal(subtotal.toFixed(2)),
           desconto: new Prisma.Decimal(data.desconto.toFixed(2)),
+          frete: new Prisma.Decimal(data.frete.toFixed(2)),
           total: new Prisma.Decimal(total.toFixed(2)),
           itens: {
             create: data.itens.map((it, ix) => ({

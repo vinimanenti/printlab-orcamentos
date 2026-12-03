@@ -22,7 +22,7 @@ import { registrarVenda, type VendaInput } from "@/lib/actions/vendas";
 import { formatBRL } from "@/lib/calculadoras";
 import { documentoValido, formatarDocumento, normalizarDocumento } from "@/lib/documento";
 import { lerNumero } from "@/lib/dtf";
-import { DESCONTO_PRIMEIRA_COMPRA_PCT, descontoPrimeiraCompra } from "@/lib/primeira-compra";
+import { DESCONTO_PRIMEIRA_COMPRA_PCT, totalComCondicoes, type Condicoes } from "@/lib/condicoes";
 
 /** Quem está vendendo. `vendedores` só vem preenchido para o ADM. */
 export type DadosVenda = { vendedores: { id: string; nome: string }[]; usuarioId: string };
@@ -46,14 +46,14 @@ const textos = {
 export function VendaAcoes({
   produto,
   subtotal,
-  primeiraCompra,
+  condicoes,
   vendedores,
   usuarioId,
 }: {
   produto: VendaInput["produto"];
-  /** Valor antes dos descontos. */
+  /** Valor dos produtos, antes dos descontos e do frete. */
   subtotal: number;
-  primeiraCompra: boolean;
+  condicoes: Condicoes;
 } & DadosVenda) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -62,15 +62,15 @@ export function VendaAcoes({
   const [cliente, setCliente] = useState<ClienteResumo | null>(null);
   const [documento, setDocumento] = useState("");
   const [vendedorId, setVendedorId] = useState(usuarioId);
-  const [prazo, setPrazo] = useState("");
   const [desconto, setDesconto] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [erro, setErro] = useState("");
   const [pending, startTransition] = useTransition();
 
-  const total = subtotal - (primeiraCompra ? descontoPrimeiraCompra(subtotal) : 0);
+  const { primeiraCompra, frete } = condicoes;
+  const total = totalComCondicoes(subtotal, condicoes);
   const valorDesconto = desconto.trim() ? lerNumero(desconto) : 0;
-  const descontoValido = valorDesconto >= 0 && valorDesconto <= total;
+  const descontoValido = valorDesconto >= 0 && valorDesconto <= total - frete;
 
   const documentoOk = documento.trim() === "" || documentoValido(normalizarDocumento(documento));
 
@@ -98,10 +98,9 @@ export function VendaAcoes({
           clienteId: cliente.id,
           documento,
           vendedorId,
-          prazoDias: prazo.trim() ? Number(prazo) : null,
           desconto: valorDesconto,
           observacoes,
-          primeiraCompra,
+          ...condicoes,
           totalCotado: subtotal,
           produto,
         });
@@ -121,10 +120,10 @@ export function VendaAcoes({
   return (
     <>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" size="lg" onClick={() => abrir("orcamento")}>
+        <Button variant="outline" size="lg" disabled={Number.isNaN(total)} onClick={() => abrir("orcamento")}>
           Gerar orçamento
         </Button>
-        <Button size="lg" onClick={() => abrir("venda")}>
+        <Button size="lg" disabled={Number.isNaN(total)} onClick={() => abrir("venda")}>
           Fechar venda
         </Button>
       </div>
@@ -180,28 +179,16 @@ export function VendaAcoes({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="venda-prazo">Prazo (dias)</Label>
-              <Input
-                id="venda-prazo"
-                inputMode="numeric"
-                placeholder="Opcional"
-                value={prazo}
-                onChange={(e) => setPrazo(e.target.value.replace(/\D/g, ""))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="venda-desconto">{primeiraCompra ? "Desconto extra (R$)" : "Desconto (R$)"}</Label>
-              <Input
-                id="venda-desconto"
-                inputMode="decimal"
-                placeholder="Opcional"
-                aria-invalid={!descontoValido}
-                value={desconto}
-                onChange={(e) => setDesconto(e.target.value)}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="venda-desconto">{primeiraCompra ? "Desconto extra (R$)" : "Desconto (R$)"}</Label>
+            <Input
+              id="venda-desconto"
+              inputMode="decimal"
+              placeholder="Opcional"
+              aria-invalid={!descontoValido}
+              value={desconto}
+              onChange={(e) => setDesconto(e.target.value)}
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -209,10 +196,11 @@ export function VendaAcoes({
             <Textarea id="venda-obs" rows={2} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} />
           </div>
 
-          <div className="flex items-baseline justify-between border-t pt-3">
+          <div className="flex items-baseline justify-between gap-3 border-t pt-3">
             <span className="text-muted-foreground">
               {textos[acao].valor}
-              {primeiraCompra && ` (já com ${DESCONTO_PRIMEIRA_COMPRA_PCT}% de primeira compra)`}
+              {primeiraCompra && `, com ${DESCONTO_PRIMEIRA_COMPRA_PCT}% de desconto de primeira compra`}
+              {frete > 0 && `, incluindo frete de ${formatBRL(frete)}`}
             </span>
             <span className="text-2xl font-semibold tabular-nums">
               {descontoValido ? formatBRL(total - valorDesconto) : "—"}

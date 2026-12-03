@@ -19,9 +19,9 @@ import {
   textoOrcamentoDtf,
   type DtfPricing,
 } from "@/lib/dtf";
-import { descontoPrimeiraCompra } from "@/lib/primeira-compra";
+import { totalComCondicoes } from "@/lib/condicoes";
 import { VendaAcoes, type DadosVenda } from "./venda-acoes";
-import { PrimeiraCompraSwitch } from "./primeira-compra-switch";
+import { CondicoesCampos, useCondicoes } from "./condicoes-campos";
 
 type Linha = { id: number; largura: string; altura: string; quantidade: string; descricao: string };
 
@@ -45,7 +45,8 @@ export function DtfForm({
   venda: DadosVenda | null;
 }) {
   const [linhas, setLinhas] = useState<Linha[]>([linhaVazia(0)]);
-  const [primeiraCompra, setPrimeiraCompra] = useState(false);
+  const estadoCondicoes = useCondicoes();
+  const { condicoes } = estadoCondicoes;
 
   const itens = useMemo(
     () =>
@@ -58,8 +59,9 @@ export function DtfForm({
     [linhas],
   );
   const resultado = useMemo(() => calcularDtf(itens, pricing), [itens, pricing]);
-  const texto = resultado ? textoOrcamentoDtf(itens, resultado.total, empresaNome, primeiraCompra) : "";
-  const total = resultado && resultado.total - (primeiraCompra ? descontoPrimeiraCompra(resultado.total) : 0);
+  const total = resultado ? totalComCondicoes(resultado.total, condicoes) : NaN;
+  const texto =
+    resultado && !Number.isNaN(total) ? textoOrcamentoDtf(itens, resultado.total, empresaNome, condicoes) : "";
 
   function alterar(id: number, campo: Partial<Linha>) {
     setLinhas((prev) => prev.map((l) => (l.id === id ? { ...l, ...campo } : l)));
@@ -136,30 +138,34 @@ export function DtfForm({
         <Card>
           <CardHeader>
             <CardDescription>Total do orçamento</CardDescription>
-            <CardTitle className="text-3xl tabular-nums">{total === null ? "—" : formatBRL(total)}</CardTitle>
+            <CardTitle className="text-3xl tabular-nums">{Number.isNaN(total) ? "—" : formatBRL(total)}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <PrimeiraCompraSwitch id="dtf-primeira-compra" checked={primeiraCompra} onChange={setPrimeiraCompra} />
+            <CondicoesCampos id="dtf" {...estadoCondicoes} />
             {resultado ? (
               <>
                 <p className="text-sm text-muted-foreground">
                   {resultado.comprimentoCm.toLocaleString("pt-BR")} cm de rolo, com {LARGURA_UTIL_CM} cm de largura e{" "}
                   {ESPACO_CM * 10} mm entre as artes.
                 </p>
-                <pre className="rounded-lg bg-muted/50 p-3 font-sans text-sm whitespace-pre-wrap">{texto}</pre>
-                <div className="flex flex-wrap gap-2">
-                  <WhatsAppButton
-                    texto={texto}
-                    label="Abrir WhatsApp"
-                    copyLabel="Copiar para WhatsApp"
-                    variant="outline"
-                  />
-                </div>
+                {texto && (
+                  <>
+                    <pre className="rounded-lg bg-muted/50 p-3 font-sans text-sm whitespace-pre-wrap">{texto}</pre>
+                    <div className="flex flex-wrap gap-2">
+                      <WhatsAppButton
+                        texto={texto}
+                        label="Abrir WhatsApp"
+                        copyLabel="Copiar para WhatsApp"
+                        variant="outline"
+                      />
+                    </div>
+                  </>
+                )}
                 {venda && (
                   <VendaAcoes
                     produto={{ tipo: "dtf", itens }}
                     subtotal={resultado.total}
-                    primeiraCompra={primeiraCompra}
+                    condicoes={condicoes}
                     {...venda}
                   />
                 )}

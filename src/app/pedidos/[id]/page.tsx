@@ -44,7 +44,7 @@ export default async function PedidoDetalhePage({
     include: {
       cliente: { include: { enderecos: { where: { principal: true }, take: 1 } } },
       vendedor: { select: { nome: true } },
-      orcamento: { select: { numero: true, id: true } },
+      orcamento: { select: { numero: true, id: true, frete: true, condicoesPagamento: true } },
       itens: {
         orderBy: { ordem: "asc" },
         include: {
@@ -185,7 +185,9 @@ export default async function PedidoDetalhePage({
               <CardTitle className="text-2xl tabular-nums">{formatBRL(Number(p.total))}</CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Pago: {formatBRL(Number(p.totalPago))}
+              <div>Pago: {formatBRL(Number(p.totalPago))}</div>
+              {Number(p.orcamento.frete) > 0 && <div>Inclui frete de {formatBRL(Number(p.orcamento.frete))}</div>}
+              {p.orcamento.condicoesPagamento && <div>Pagamento: {p.orcamento.condicoesPagamento}</div>}
             </CardContent>
           </Card>
         </div>

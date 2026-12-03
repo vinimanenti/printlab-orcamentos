@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { addBusinessDays } from "date-fns";
 import { revalidatePath } from "next/cache";
 import { Prisma, type ConfiguracaoSistema, type EtapaTipo, type UnidadeCalculo } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ import { documentoValido, normalizarDocumento } from "@/lib/documento";
 import { arredondarCentavos, calcularPorM2 } from "@/lib/calculadoras";
 import { calcularDtf, MAX_ITENS_DTF, precosDtf } from "@/lib/dtf";
 import { etapasDeProducao } from "@/lib/etapas";
-import { descontoPrimeiraCompra } from "@/lib/primeira-compra";
+import { descontoPrimeiraCompra } from "@/lib/condicoes";
 
 const medida = z.number("Confira as medidas.").positive("Confira as medidas.").max(10_000, "Confira as medidas.");
 const inteiro = z.number("Confira a quantidade.").int("Confira a quantidade.").min(1, "Confira a quantidade.").max(1_000_000, "Confira a quantidade.");
@@ -60,6 +61,8 @@ const vendaSchema = z.object({
   vendedorId: z.string().optional(),
   prazoDias: z.number().int("O prazo deve ser em dias inteiros.").min(0).max(365, "O prazo máximo é 365 dias.").nullable(),
   primeiraCompra: z.boolean(),
+  frete: z.number("Confira o frete.").min(0, "Confira o frete.").max(100_000, "Confira o frete."),
+  pagamento: z.string().trim().max(200, "O tipo de pagamento pode ter até 200 caracteres."),
   /** Desconto combinado com o cliente, além do de primeira compra. */
   desconto: z.number("Desconto inválido.").min(0, "O desconto não pode ser negativo."),
   observacoes: z.string().trim().max(2000, "As observações podem ter até 2.000 caracteres."),
@@ -116,7 +119,8 @@ export async function registrarVenda(input: VendaInput): Promise<VendaResult> {
 
   const agora = new Date();
   const subtotal = new Prisma.Decimal(calculo.total);
-  const total = subtotal.minus(desconto);
+  const frete = new Prisma.Decimal(venda.frete).toDecimalPlaces(2);
+  const total = subtotal.minus(desconto).plus(frete);
   const observacoes = venda.observacoes || null;
   const vendida = venda.acao === "venda";
 
@@ -139,9 +143,11 @@ export async function registrarVenda(input: VendaInput): Promise<VendaResult> {
           aprovadoEm: vendida ? agora : null,
           validadeDias: config?.validadeOrcamentoDias,
           prazoEntregaDias: venda.prazoDias,
+          condicoesPagamento: venda.pagamento || null,
           observacoes,
           subtotal,
           desconto,
+          frete,
           total,
           itens: { create: calculo.itens.map(({ item, custo }) => ({ ...item, ...custo })) },
         },
@@ -154,8 +160,7 @@ export async function registrarVenda(input: VendaInput): Promise<VendaResult> {
           orcamentoId: orcamento.id,
           clienteId: cliente.id,
           vendedorId: vendedor.id,
-          prazoEntrega:
-            venda.prazoDias === null ? null : new Date(agora.getTime() + venda.prazoDias * 24 * 60 * 60 * 1000),
+          prazoEntrega: venda.prazoDias === null ? null : addBusinessDays(agora, venda.prazoDias),
           observacoes,
           total,
           itens: { create: calculo.itens.map(({ item }) => item) },

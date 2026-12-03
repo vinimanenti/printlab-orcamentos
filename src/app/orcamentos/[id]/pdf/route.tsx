@@ -51,6 +51,7 @@ export async function GET(
     condicoesPagamento: o.condicoesPagamento,
     subtotal: Number(o.subtotal),
     desconto: Number(o.desconto),
+    frete: Number(o.frete),
     total: Number(o.total),
     cliente: {
       nome: o.cliente.nome,

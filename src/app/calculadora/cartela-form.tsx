@@ -15,10 +15,10 @@ import {
   type CalculoAcabamento,
 } from "@/lib/calculadoras";
 
-import { descontoPrimeiraCompra, linhasTotal } from "@/lib/primeira-compra";
+import { linhasCondicoes, totalComCondicoes } from "@/lib/condicoes";
 
 import { VendaAcoes, type DadosVenda } from "./venda-acoes";
-import { PrimeiraCompraSwitch } from "./primeira-compra-switch";
+import { CondicoesCampos, useCondicoes } from "./condicoes-campos";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -72,7 +72,8 @@ export function CartelaForm({
   const [margemPct, setMargemPct] = useState("50");
   const [telefoneCliente, setTelefoneCliente] = useState("");
   const [nomeCliente, setNomeCliente] = useState("");
-  const [primeiraCompra, setPrimeiraCompra] = useState(false);
+  const estadoCondicoes = useCondicoes();
+  const { condicoes } = estadoCondicoes;
 
   const resultado = useMemo(() => {
     const lc = Number(larguraCm);
@@ -112,7 +113,7 @@ export function CartelaForm({
   ]);
 
   const subtotal = resultado ? arredondarCentavos(resultado.precoTotal) : 0;
-  const desconto = primeiraCompra ? descontoPrimeiraCompra(subtotal) : 0;
+  const total = totalComCondicoes(subtotal, condicoes);
 
   const materialEscolhido = materiais.find((m) => m.id === materialId);
   const impressaoEscolhida = impressoes.find((i) => i.id === impressaoId);
@@ -120,7 +121,7 @@ export function CartelaForm({
     acabamentoId !== NENHUM ? acabamentos.find((a) => a.id === acabamentoId) : null;
 
   const textoWhatsApp = useMemo(() => {
-    if (!resultado || !materialEscolhido || !impressaoEscolhida) return "";
+    if (!resultado || !materialEscolhido || !impressaoEscolhida || Number.isNaN(total)) return "";
     const saudacao = nomeCliente ? `Olá, ${nomeCliente}!` : "Olá!";
     const linhas = [
       saudacao,
@@ -134,7 +135,7 @@ export function CartelaForm({
       "",
       `Valor por cartela: ${formatBRL(resultado.precoUnitario)}`,
       `Valor por adesivo: ${formatBRL(resultado.precoPorAdesivo)}`,
-      ...linhasTotal(subtotal, primeiraCompra),
+      ...linhasCondicoes(subtotal, condicoes),
       "",
       "Posso fechar?",
     ].filter(Boolean);
@@ -151,7 +152,8 @@ export function CartelaForm({
     nomeCliente,
     empresaNome,
     subtotal,
-    primeiraCompra,
+    total,
+    condicoes,
   ]);
 
   function copiarTexto() {
@@ -325,7 +327,7 @@ export function CartelaForm({
           <CardHeader className="pb-3">
             <CardDescription>Resultado</CardDescription>
             <CardTitle className="text-4xl font-bold tabular-nums">
-              {resultado ? formatBRL(subtotal - desconto) : "—"}
+              {resultado && !Number.isNaN(total) ? formatBRL(total) : "—"}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
               {resultado
@@ -335,11 +337,7 @@ export function CartelaForm({
           </CardHeader>
           {resultado ? (
             <CardContent className="space-y-4">
-              <PrimeiraCompraSwitch
-                id="cartela-primeira-compra"
-                checked={primeiraCompra}
-                onChange={setPrimeiraCompra}
-              />
+              <CondicoesCampos id="cartela" {...estadoCondicoes} />
               {venda && (
                 <VendaAcoes
                   produto={{
@@ -354,7 +352,7 @@ export function CartelaForm({
                     margemPct: Number(margemPct) || 0,
                   }}
                   subtotal={subtotal}
-                  primeiraCompra={primeiraCompra}
+                  condicoes={condicoes}
                   {...venda}
                 />
               )}
@@ -393,7 +391,7 @@ export function CartelaForm({
                 <Row label="Custo total" value={formatBRL(resultado.custoTotal)} strong />
                 <Row
                   label="Lucro estimado"
-                  value={formatBRL(subtotal - desconto - resultado.custoTotal)}
+                  value={formatBRL(totalComCondicoes(subtotal, { ...condicoes, frete: 0 }) - resultado.custoTotal)}
                 />
               </div>
             </CardContent>

@@ -9,10 +9,12 @@ import {
   lerNumero,
   textoOrcamentoDtf,
 } from "../src/lib/dtf";
-import { descontoPrimeiraCompra } from "../src/lib/primeira-compra";
+import { descontoPrimeiraCompra, type Condicoes } from "../src/lib/condicoes";
 import { dtfPricingSchema } from "../src/lib/dtf-config";
 import { documentoValido, formatarDocumento, normalizarDocumento } from "../src/lib/documento";
 import { formatarTelefone, normalizarTelefone, numeroWhatsApp } from "../src/lib/telefone";
+
+const semCondicoes: Condicoes = { primeiraCompra: false, frete: 0, pagamento: "", prazoDias: null };
 
 let failures = 0;
 function check(label: string, actual: unknown, expected: unknown) {
@@ -80,16 +82,40 @@ check(
     [{ ...item(5, 5, 100), descricao: "Logo" }, { ...item(5.5, 3), descricao: "" }],
     126.84,
     "PrintLab",
+    semCondicoes,
   ),
   "*Orçamento DTF — PrintLab*\n\n• 100 adesivos 5 × 5 cm — Logo\n• 1 adesivo 5,5 × 3 cm\n\n*Total: R$ 126,84*",
 );
 
+check(
+  "Texto com frete, pagamento e prazo",
+  textoOrcamentoDtf([{ ...item(5, 5, 100), descricao: "" }], 126.84, "PrintLab", {
+    primeiraCompra: true,
+    frete: 20,
+    pagamento: "Pix",
+    prazoDias: 3,
+  })
+    .split("\n")
+    .slice(4)
+    .join(" | "),
+  [
+    "Subtotal: R$ 126,84",
+    "Desconto de primeira compra (10%): R$ 12,68",
+    "Frete: R$ 20,00",
+    "*Total: R$ 134,16*",
+    "Pagamento: Pix",
+    "Prazo de produção: 3 dias úteis",
+  ].join(" | "),
+);
 check("10% de R$ 126,84", descontoPrimeiraCompra(126.84), 12.68);
 check("10% de R$ 35,00", descontoPrimeiraCompra(35), 3.5);
 check("Meio centavo arredonda para cima", descontoPrimeiraCompra(91.25), 9.13);
 check(
   "Texto com desconto de primeira compra",
-  textoOrcamentoDtf([{ ...item(5, 5, 100), descricao: "" }], 126.84, "PrintLab", true),
+  textoOrcamentoDtf([{ ...item(5, 5, 100), descricao: "" }], 126.84, "PrintLab", {
+    ...semCondicoes,
+    primeiraCompra: true,
+  }),
   [
     "*Orçamento DTF — PrintLab*",
     "",
